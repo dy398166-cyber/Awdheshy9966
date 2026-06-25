@@ -1,4 +1,4 @@
-import { Home, ClipboardList, FolderOpen, History, User } from 'lucide-react';
+import { Home, GraduationCap, FolderOpen, Bell, User } from 'lucide-react';
 
 interface BottomNavigationProps {
   currentTab: string;
@@ -8,9 +8,9 @@ interface BottomNavigationProps {
 export default function BottomNavigation({ currentTab, onTabChange }: BottomNavigationProps) {
   const tabs = [
     { id: 'home', label: 'Home', icon: Home },
-    { id: 'services', label: 'Services', icon: ClipboardList },
-    { id: 'documents', label: 'Documents', icon: FolderOpen },
-    { id: 'history', label: 'History', icon: History },
+    { id: 'student', label: 'Student Hub', icon: GraduationCap },
+    { id: 'documents', label: 'Vault & Tools', icon: FolderOpen },
+    { id: 'tracker', label: 'Tracker', icon: Bell },
     { id: 'profile', label: 'Profile', icon: User },
   ];
 

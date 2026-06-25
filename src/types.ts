@@ -12,6 +12,7 @@ export interface UserProfile {
   photoURL: string;
   profileCompleteness: number; // 0 to 100
   createdAt: string;
+  language?: 'en' | 'hi' | 'or';
 }
 
 export interface DocumentMeta {

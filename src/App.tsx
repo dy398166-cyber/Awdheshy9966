@@ -30,9 +30,19 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState('home');
   const [activeWebViewService, setActiveWebViewService] = useState<ServiceDetail | null>(null);
   const [showAIChat, setShowAIChat] = useState(false);
+  const [aiAssistantType, setAiAssistantType] = useState<'citizen' | 'student' | 'form_guide' | 'checklist' | 'eligibility' | 'recommendation'>('citizen');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+
+  const handleToggleAIChat = (type?: any) => {
+    if (type && typeof type === 'string') {
+      setAiAssistantType(type as any);
+    } else {
+      setAiAssistantType('citizen');
+    }
+    setShowAIChat(true);
+  };
 
   // Firestore Collections States
   const [documents, setDocuments] = useState<DocumentMeta[]>([]);
@@ -494,7 +504,7 @@ export default function App() {
         userProfile={currentUser}
         unreadNotifications={unreadNotifsCount}
         onNavigateToTab={(tab) => { setCurrentTab(tab); setShowSupport(false); }}
-        onToggleAIChat={() => setShowAIChat(!showAIChat)}
+        onToggleAIChat={() => handleToggleAIChat('citizen')}
         onOpenNotifications={() => setShowNotifications(true)}
         onOpenSupport={() => { setShowSupport(true); setCurrentTab(''); }}
       />
@@ -519,11 +529,12 @@ export default function App() {
                 favoritesList={favoritesList}
                 onNavigateToTab={setCurrentTab}
                 onSelectService={(service) => { setActiveWebViewService(service); }}
-                onToggleAIChat={() => setShowAIChat(true)}
+                onToggleAIChat={handleToggleAIChat}
+                onOpenNotifications={() => setShowNotifications(true)}
               />
             )}
 
-            {currentTab === 'services' && (
+            {currentTab === 'student' && (
               <ServicesCenter
                 userProfile={currentUser}
                 documents={documents}
@@ -546,7 +557,7 @@ export default function App() {
               />
             )}
 
-            {currentTab === 'history' && (
+            {currentTab === 'tracker' && (
               <FormHistory
                 history={history}
                 applications={applications}
@@ -603,6 +614,7 @@ export default function App() {
         userProfile={currentUser}
         isOpen={showAIChat}
         onClose={() => setShowAIChat(false)}
+        assistantType={aiAssistantType}
       />
 
       {/* 3. Notifications alert slide-out */}
