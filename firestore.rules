@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for common checks
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Validation helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    function isValidUser(data) {
+      return data.email is string && data.fullName is string;
+    }
+
+    function isValidDocument(data) {
+      return data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 256 &&
+             data.category is string &&
+             data.url is string;
+    }
+
+    function isValidDraft(data) {
+      return data.userId == request.auth.uid &&
+             data.serviceId is string &&
+             data.formData is map;
+    }
+
+    function isValidHistory(data) {
+      return data.userId == request.auth.uid &&
+             data.serviceId is string &&
+             data.openedAt is string;
+    }
+
+    function isValidFavorite(data) {
+      return data.userId == request.auth.uid &&
+             data.serviceId is string;
+    }
+
+    function isValidApplication(data) {
+      return data.userId == request.auth.uid &&
+             data.applicationNumber is string &&
+             data.serviceId is string &&
+             data.status is string;
+    }
+
+    function isValidTicket(data) {
+      return data.userId == request.auth.uid &&
+             data.subject is string && data.subject.size() > 0 &&
+             data.message is string &&
+             data.status is string;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string &&
+             data.title is string &&
+             data.message is string &&
+             data.read is bool;
+    }
+
+    // Rules matching individual collections
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /documents/{documentId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidDocument(request.resource.data);
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidDocument(request.resource.data));
+    }
+
+    match /drafts/{draftId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidDraft(request.resource.data);
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidDraft(request.resource.data));
+    }
+
+    match /history/{historyId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidHistory(request.resource.data);
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidHistory(request.resource.data));
+    }
+
+    match /favorites/{favoriteId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidFavorite(request.resource.data);
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidFavorite(request.resource.data));
+    }
+
+    match /applications/{applicationId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidApplication(request.resource.data);
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidApplication(request.resource.data)));
+    }
+
+    match /tickets/{ticketId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidTicket(request.resource.data);
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && (request.resource == null || isValidTicket(request.resource.data)));
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}

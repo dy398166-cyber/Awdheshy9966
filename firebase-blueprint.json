@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile data stored in Firestore",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "state": { "type": "string" },
+        "district": { "type": "string" },
+        "dob": { "type": "string" },
+        "gender": { "type": "string" },
+        "occupation": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "profileCompleteness": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["email", "fullName"]
+    },
+    "Document": {
+      "title": "Document Metadata",
+      "description": "Metadata for uploaded user documents",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "url": { "type": "string" },
+        "isFavorite": { "type": "boolean" },
+        "expiryDate": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "name", "category", "url"]
+    },
+    "Draft": {
+      "title": "Form Draft",
+      "description": "Draft data for forms being edited",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "formData": { "type": "object" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "serviceId", "formData"]
+    },
+    "History": {
+      "title": "Form History",
+      "description": "History of opened and submitted services",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "openedAt": { "type": "string" },
+        "isSubmitted": { "type": "boolean" }
+      },
+      "required": ["userId", "serviceId", "openedAt"]
+    },
+    "Favorite": {
+      "title": "Favorite Service",
+      "description": "User's favorite service",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "serviceId": { "type": "string" }
+      },
+      "required": ["userId", "serviceId"]
+    },
+    "Application": {
+      "title": "Application Track",
+      "description": "Submitted application tracking details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "applicationNumber": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "applicationNumber", "serviceId", "status"]
+    },
+    "Ticket": {
+      "title": "Support Ticket",
+      "description": "User support tickets and inquiries",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "replies": { "type": "array" }
+      },
+      "required": ["userId", "subject", "message", "status"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Global announcements from administrators",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "date": { "type": "string" }
+      },
+      "required": ["title", "content", "date"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notifications for users",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "title", "message", "read"]
+    },
+    "Admin": {
+      "title": "Admin Configuration",
+      "description": "Stores user ID mapping of admin emails",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles keyed by UID"
+    },
+    "/documents/{documentId}": {
+      "schema": "Document",
+      "description": "Metadata for user uploaded documents"
+    },
+    "/drafts/{draftId}": {
+      "schema": "Draft",
+      "description": "Forms drafts keyed by draft ID or user_service ID"
+    },
+    "/history/{historyId}": {
+      "schema": "History",
+      "description": "User service access history"
+    },
+    "/favorites/{favoriteId}": {
+      "schema": "Favorite",
+      "description": "User favorite services mapping"
+    },
+    "/applications/{applicationId}": {
+      "schema": "Application",
+      "description": "Tracked citizen service applications"
+    },
+    "/tickets/{ticketId}": {
+      "schema": "Ticket",
+      "description": "Support tickets for user issues"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Announcements available to all users"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User targeted alerts and notices"
+    },
+    "/admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Admins mapping list"
+    }
+  }
+}
