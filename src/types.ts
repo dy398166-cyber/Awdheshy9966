@@ -1,3 +1,12 @@
+export interface FamilyMember {
+  id: string;
+  fullName: string;
+  relationship: 'Father' | 'Mother' | 'Spouse' | 'Child' | 'Other';
+  dob: string;
+  aadhaarLast4: string;
+  mobile?: string;
+}
+
 export interface UserProfile {
   uid: string;
   fullName: string;
@@ -13,6 +22,9 @@ export interface UserProfile {
   profileCompleteness: number; // 0 to 100
   createdAt: string;
   language?: 'en' | 'hi' | 'or';
+  aadhaarLast4?: string;
+  educationDetails?: string;
+  familyMembers?: FamilyMember[];
 }
 
 export interface DocumentMeta {
@@ -24,6 +36,9 @@ export interface DocumentMeta {
   isFavorite: boolean;
   expiryDate?: string;
   createdAt: string;
+  status?: 'Missing' | 'Uploaded' | 'Verified';
+  uploadedAt?: string;
+  verifiedAt?: string;
 }
 
 export interface FormDraft {

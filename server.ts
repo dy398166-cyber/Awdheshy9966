@@ -175,6 +175,261 @@ Respond using clean, readable markdown formatting.`;
   }
 });
 
+// Advanced Structured OCR & Document Intelligence Endpoint
+app.post("/api/ocr-structured", async (req, res) => {
+  try {
+    const { imageBase64 } = req.body;
+    if (!imageBase64) {
+      res.status(400).json({ error: "Missing image base64 data" });
+      return;
+    }
+
+    const ai = getAIClient();
+    
+    // Convert base64 data url to inline part
+    const match = imageBase64.match(/^data:(image\/\w+);base64,(.+)$/);
+    if (!match) {
+      res.status(400).json({ error: "Invalid image format." });
+      return;
+    }
+    const mimeType = match[1];
+    const base64Data = match[2];
+
+    const prompt = `You are an advanced Document Intelligence OCR parser.
+Analyze this official document image and extract both the document type AND structured demographic data.
+
+Document Type detection list:
+- "Aadhaar" (Aadhaar Card)
+- "PAN" (PAN Card)
+- "Marksheet" (10th/12th/Degree Board Marksheet)
+- "Income Certificate" (Odisha e-District Income Certificate)
+- "Residence Certificate" (Odisha e-District Resident Certificate)
+- "Caste Certificate" (Odisha e-District Caste Certificate)
+- "Other" (Any other doc)
+
+Extract the following variables if visible, otherwise return null. For each extracted variable, provide your confidence score between 0.0 and 1.0 based on clarity:
+- fullName
+- fathersName
+- mothersName
+- dob (format: YYYY-MM-DD)
+- gender (Male/Female/Other)
+- address (full structured address)
+- mobileNumber
+- aadhaarNumber (full 12-digit or last 4-digit if masked)
+- panNumber
+
+Also, return a general confidenceScore (0 to 100) for the overall extraction quality.
+
+Return ONLY a valid JSON object matching this schema. No markdown, no backticks, no explanatory text:
+{
+  "documentType": "Aadhaar" | "PAN" | "Marksheet" | "Income Certificate" | "Residence Certificate" | "Caste Certificate" | "Other",
+  "overallConfidence": 95,
+  "extractedData": {
+    "fullName": { "value": "Deepak Kumar", "confidence": 0.99 },
+    "fathersName": { "value": "Ramesh Kumar", "confidence": 0.95 },
+    "mothersName": { "value": "Sita Devi", "confidence": 0.92 },
+    "dob": { "value": "2000-08-15", "confidence": 0.98 },
+    "gender": { "value": "Male", "confidence": 0.99 },
+    "address": { "value": "Plot 45, VSS Nagar, Bhubaneswar, Odisha, 751007", "confidence": 0.88 },
+    "mobileNumber": { "value": "9876543210", "confidence": 0.95 },
+    "aadhaarNumber": { "value": "XXXX XXXX 1234", "confidence": 0.99 },
+    "panNumber": { "value": null, "confidence": 0.0 }
+  }
+}`;
+
+    const result = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Data
+              }
+            }
+          ]
+        }
+      ],
+    });
+
+    let rawText = result.text || "{}";
+    rawText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
+
+    try {
+      const parsed = JSON.parse(rawText);
+      res.json(parsed);
+    } catch {
+      res.json({
+        documentType: "Other",
+        overallConfidence: 50,
+        extractedData: {
+          fullName: { value: null, confidence: 0.0 },
+          fathersName: { value: null, confidence: 0.0 },
+          mothersName: { value: null, confidence: 0.0 },
+          dob: { value: null, confidence: 0.0 },
+          gender: { value: null, confidence: 0.0 },
+          address: { value: null, confidence: 0.0 },
+          mobileNumber: { value: null, confidence: 0.0 },
+          aadhaarNumber: { value: null, confidence: 0.0 },
+          panNumber: { value: null, confidence: 0.0 }
+        }
+      });
+    }
+  } catch (error: any) {
+    console.error("Structured OCR API Error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AI Form Screenshot Field Recognition Endpoint
+app.post("/api/recognize-form", async (req, res) => {
+  try {
+    const { imageBase64, userProfile } = req.body;
+    if (!imageBase64) {
+      res.status(400).json({ error: "Missing image base64 data" });
+      return;
+    }
+
+    const ai = getAIClient();
+    const match = imageBase64.match(/^data:(image\/\w+);base64,(.+)$/);
+    if (!match) {
+      res.status(400).json({ error: "Invalid image format." });
+      return;
+    }
+    const mimeType = match[1];
+    const base64Data = match[2];
+
+    const prompt = `You are an AI Form Recognition Engine.
+Analyze this screenshot of an official blank or partially filled application form.
+1. Identify all visible input fields (text inputs, checkboxes, radio buttons, dates, select boxes, signatures).
+2. Categorize each field type from this list: Name, DOB, Mobile, Address, Gender, Aadhaar, Education, FathersName, MothersName, Other.
+3. Compare the detected fields with the provided user's master profile data:
+   User Profile Data: ${JSON.stringify(userProfile || {})}
+4. Generate auto-fill suggestions. For each detected field, supply:
+   - "fieldName": the raw form field name found on the paper/screenshot
+   - "fieldType": categorized field type
+   - "suggestedValue": the matching value from the user's profile, or null if no match found
+   - "status": "match_found" (if profile has the data) or "missing_data" (if profile is empty for this field)
+
+Return ONLY a valid JSON object of this structure. No markdown:
+{
+  "detectedFormName": "SAMS Odisha +3 Admission Form",
+  "fields": [
+    { "fieldName": "Applicant Name", "fieldType": "Name", "suggestedValue": "Deepak Kumar", "status": "match_found" },
+    { "fieldName": "Mobile Number", "fieldType": "Mobile", "suggestedValue": "9876543210", "status": "match_found" },
+    { "fieldName": "Father's Name", "fieldType": "FathersName", "suggestedValue": null, "status": "missing_data" }
+  ]
+}`;
+
+    const result = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Data
+              }
+            }
+          ]
+        }
+      ],
+    });
+
+    let rawText = result.text || "{}";
+    rawText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
+
+    try {
+      res.json(JSON.parse(rawText));
+    } catch {
+      res.json({
+        detectedFormName: "Detected Form Screenshot",
+        fields: []
+      });
+    }
+  } catch (error: any) {
+    console.error("Form Recognition API Error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AI Conversational Voice Filling Step-by-Step State Machine
+app.post("/api/voice-chat-step", async (req, res) => {
+  try {
+    const { messages, activeForm, currentFieldIdx, draftForm, userProfile, language } = req.body;
+    
+    // Default form configuration fields to guide
+    const defaultFields = [
+      { key: 'fullName', label: 'Full Name', question: 'What is your full name?' },
+      { key: 'dob', label: 'Date of Birth', question: 'What is your date of birth?' },
+      { key: 'gender', label: 'Gender', question: 'What is your gender? Male, Female, or Other?' },
+      { key: 'mobile', label: 'Mobile Number', question: 'What is your 10-digit mobile number?' },
+      { key: 'aadhaarLast4', label: 'Aadhaar Card Last 4 digits', question: 'Please share the last four digits of your Aadhaar card for verification.' },
+      { key: 'address', label: 'Permanent Address', question: 'What is your detailed home address including village or street, block, and district?' }
+    ];
+
+    const fields = activeForm?.fields || defaultFields;
+    const currentIdx = currentFieldIdx ?? 0;
+    const currentField = fields[currentIdx];
+
+    const ai = getAIClient();
+
+    // Prepare prompt
+    const prompt = `You are a friendly Voice Admission and Certificate Assistant.
+We are helping the user fill out the form: "${activeForm?.name || 'Odisha Certificate Form'}".
+We are currently on step ${currentIdx + 1} of ${fields.length}: Guiding the field "${currentField?.label || 'Information'}".
+The current state of the draft form is: ${JSON.stringify(draftForm || {})}
+The user's Master Profile is: ${JSON.stringify(userProfile || {})}
+Language Requested: ${language || 'English'} (Reply in the requested language: English, Hindi, or Odia. Use localized scripts like Hindi/Odia for speech output).
+
+The last few messages of the conversation:
+${JSON.stringify(messages || [])}
+
+User's Latest Statement: "${messages?.[messages.length - 1]?.content || ''}"
+
+Perform these operations:
+1. "extractedValue": Attempt to extract the value for the active field "${currentField?.key}" from the user's latest statement. If the statement doesn't contain the field's info, return null.
+2. "nextAction": Choose "next_field" (if we successfully filled this field or it is already populated, and want to ask the next question), "repeat_question" (if the user gave unrelated or missing answer, and we need to ask again), or "confirm_all" (if all fields are filled and we want to list them for user confirmation).
+3. "replyVoiceText": A conversational spoken response to say back to the user out loud. If we extracted the value, acknowledge it warmly and ask the question for the NEXT empty field. If we are at the end, summarize all fields and ask "Do you confirm this information is correct to save?"
+
+Return ONLY a valid JSON object. No markdown:
+{
+  "extractedValue": "Value extracted or null",
+  "nextFieldIdx": 0, // index of the next field to ask, or same index, or -1 if completed
+  "replyVoiceText": "The conversational reply to speak out loud.",
+  "status": "ask" | "confirm" | "completed"
+}`;
+
+    const result = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+    });
+
+    let rawText = result.text || "{}";
+    rawText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
+
+    try {
+      res.json(JSON.parse(rawText));
+    } catch {
+      res.json({
+        extractedValue: null,
+        nextFieldIdx: currentIdx,
+        replyVoiceText: currentField?.question || "Could you please tell me that again?",
+        status: "ask"
+      });
+    }
+  } catch (error: any) {
+    console.error("Voice Filling API Error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Profile / Form Completeness & Suggestions Endpoint
 app.post("/api/analyze", async (req, res) => {
   try {

@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, FolderOpen, Upload, Star, Trash2, Edit3, Eye, FileText, Camera, Sliders, CheckCircle, HelpCircle, ArrowRight, Download, Calendar, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Search, FolderOpen, Upload, Star, Trash2, Edit3, Eye, FileText, Camera, Sliders, CheckCircle, HelpCircle, ArrowRight, Download, Calendar, AlertTriangle, RefreshCw, Award } from 'lucide-react';
 import { DocumentMeta } from '../types';
 import { jsPDF } from 'jspdf';
+import { db } from '../firebase';
 
 interface DocumentVaultProps {
   documents: DocumentMeta[];
@@ -549,13 +550,25 @@ export default function DocumentVault({
                       className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row justify-between sm:items-center gap-4 hover:border-blue-900 transition"
                     >
                       <div className="flex items-center space-x-3.5">
-                        <div className="p-3 bg-blue-50 text-blue-900 rounded-xl">
+                        <div className="p-3 bg-blue-50 text-[#1E3A8A] rounded-xl">
                           <FileText className="w-6 h-6" />
                         </div>
                         <div className="space-y-1">
                           <h4 className="text-sm font-extrabold text-gray-900">{doc.name}</h4>
-                          <div className="flex items-center space-x-2 text-[10px] text-gray-500 font-semibold">
-                            <span className="bg-gray-100 px-2 py-0.5 rounded">{doc.category}</span>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-gray-500 font-semibold">
+                            <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-700">{doc.category}</span>
+                            
+                            {/* Document Status Badge */}
+                            {doc.status === 'Verified' ? (
+                              <span className="inline-flex items-center text-[9px] text-emerald-900 font-extrabold bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full shadow-sm">
+                                <Award className="w-3 h-3 mr-1 text-emerald-700 fill-current" /> Verified
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center text-[9px] text-green-700 font-extrabold bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">
+                                <CheckCircle className="w-3 h-3 mr-1 text-green-600" /> Uploaded
+                              </span>
+                            )}
+
                             {doc.expiryDate && (
                               <span className={`flex items-center ${isExpiring ? 'text-amber-600 font-extrabold bg-amber-50 px-2 py-0.5 rounded' : ''}`}>
                                 <Calendar className="w-3 h-3 mr-1" />
@@ -568,9 +581,43 @@ export default function DocumentVault({
 
                       {/* Document Item Actions */}
                       <div className="flex items-center space-x-2 self-end sm:self-center">
+                        {/* Verify/Unverify Toggle Simulation Button */}
+                        <button
+                          onClick={async () => {
+                            try {
+                              const nextStatus = doc.status === 'Verified' ? 'Uploaded' : 'Verified';
+                              const { doc: firestoreDoc, updateDoc } = await import('firebase/firestore');
+                              await updateDoc(firestoreDoc(db, 'documents', doc.id), {
+                                status: nextStatus,
+                                verifiedAt: nextStatus === 'Verified' ? new Date().toISOString() : null
+                              });
+                            } catch (err) {
+                              console.error('Error toggling verification status:', err);
+                            }
+                          }}
+                          title={doc.status === 'Verified' ? "Mark as Uploaded" : "Mark as Verified"}
+                          className={`p-1.5 rounded-lg border text-[10px] font-black flex items-center space-x-1 cursor-pointer transition ${
+                            doc.status === 'Verified'
+                              ? 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-700'
+                              : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-700'
+                          }`}
+                        >
+                          {doc.status === 'Verified' ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin-slow text-amber-600" />
+                              <span className="hidden md:inline">Unverify</span>
+                            </>
+                          ) : (
+                            <>
+                              <Award className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="hidden md:inline">Verify</span>
+                            </>
+                          )}
+                        </button>
+
                         <button
                           onClick={() => onToggleFavorite(doc.id)}
-                          className="p-1.5 bg-gray-50 hover:bg-yellow-50 rounded-lg text-gray-400 hover:text-yellow-600 cursor-pointer"
+                          className="p-1.5 bg-gray-50 hover:bg-yellow-50 rounded-lg text-gray-400 hover:text-yellow-600 cursor-pointer border border-transparent hover:border-yellow-200"
                         >
                           <Star className={`w-4 h-4 ${doc.isFavorite ? 'text-yellow-500 fill-current' : ''}`} />
                         </button>
@@ -579,14 +626,14 @@ export default function DocumentVault({
                           href={doc.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="p-1.5 bg-gray-50 hover:bg-blue-50 rounded-lg text-blue-900 cursor-pointer"
+                          className="p-1.5 bg-gray-50 hover:bg-blue-50 rounded-lg text-[#1E3A8A] cursor-pointer border border-transparent hover:border-blue-200"
                         >
                           <Eye className="w-4 h-4" />
                         </a>
 
                         <button
                           onClick={() => onDeleteDocument(doc.id)}
-                          className="p-1.5 bg-gray-50 hover:bg-red-50 rounded-lg text-red-600 cursor-pointer"
+                          className="p-1.5 bg-gray-50 hover:bg-red-50 rounded-lg text-red-600 cursor-pointer border border-transparent hover:border-red-200"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

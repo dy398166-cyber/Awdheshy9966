@@ -1,12 +1,16 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Search, ChevronRight, ClipboardList, Sparkles, GraduationCap, 
   Briefcase, Calculator, Eye, Bookmark, ExternalLink, ShieldCheck, 
   CheckCircle, XCircle, AlertTriangle, FileText, Download, Save, 
-  RefreshCw, Award, BookOpen, AlertCircle, Send, HelpCircle 
+  RefreshCw, Award, BookOpen, AlertCircle, Send, HelpCircle,
+  Upload, Loader2
 } from 'lucide-react';
 import { UserProfile, ServiceDetail, DocumentMeta, FormDraft } from '../types';
 import { SERVICES, CATEGORIES } from '../data/services';
+import { db, storage } from '../firebase';
+import { collection, addDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface ServicesCenterProps {
   userProfile: UserProfile;
@@ -72,18 +76,80 @@ export default function ServicesCenter({
     return matchesSearch && matchesCategory;
   });
 
+  // State for tracking uploading status per document name
+  const [uploadingDocs, setUploadingDocs] = useState<Record<string, boolean>>({});
+
   // Verify documents available in vault
   const verifyRequiredDocuments = (required: string[]) => {
     return required.map(docName => {
-      const isAvailable = documents.some(d => 
+      const matchedDoc = documents.find(d => 
         d.name.toLowerCase().includes(docName.toLowerCase()) || 
-        d.category.toLowerCase().includes(docName.toLowerCase().split(' ')[0])
+        docName.toLowerCase().includes(d.name.toLowerCase()) ||
+        d.category.toLowerCase().includes(docName.toLowerCase().split(' ')[0]) ||
+        docName.toLowerCase().includes(d.category.toLowerCase().split(' ')[0])
       );
       return {
         name: docName,
-        available: isAvailable
+        available: !!matchedDoc,
+        matchedDoc
       };
     });
+  };
+
+  // Direct document upload logic
+  const handleDirectUpload = async (e: React.ChangeEvent<HTMLInputElement>, docName: string) => {
+    const file = e.target.files?.[0];
+    if (!file || !userProfile) return;
+
+    setUploadingDocs(prev => ({ ...prev, [docName]: true }));
+    try {
+      let downloadUrl = '';
+      
+      // 1. Try Firebase Storage
+      try {
+        const storageRef = ref(storage, `documents/${userProfile.uid}/${Date.now()}_${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        downloadUrl = await getDownloadURL(snapshot.ref);
+      } catch (storageErr) {
+        console.warn("Firebase Storage upload failed, using FileReader fallback:", storageErr);
+        // Fallback to Base64 in Firestore if Storage fails
+        downloadUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = (err) => reject(err);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Helper to map document category
+      const autoMapCategory = (name: string): DocumentMeta['category'] => {
+        const n = name.toLowerCase();
+        if (n.includes('aadhaar')) return 'Aadhaar';
+        if (n.includes('pan')) return 'PAN';
+        if (n.includes('passport') || n.includes('photo')) return 'Passport Photo';
+        if (n.includes('signature')) return 'Signature';
+        if (n.includes('certificate') || n.includes('marksheet') || n.includes('leaving')) return 'Certificates';
+        return 'Other';
+      };
+
+      // 2. Add Firestore document
+      await addDoc(collection(db, 'documents'), {
+        userId: userProfile.uid,
+        name: docName,
+        category: autoMapCategory(docName),
+        url: downloadUrl,
+        isFavorite: false,
+        status: 'Uploaded',
+        uploadedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString()
+      });
+
+    } catch (err) {
+      console.error("Direct document upload failed:", err);
+      alert("Error uploading document: " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setUploadingDocs(prev => ({ ...prev, [docName]: false }));
+    }
   };
 
   // Launch Smart Draft prepopulating fields
@@ -404,24 +470,129 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
             {/* Left Col: Documentation Verification */}
             <div className="space-y-4">
               <h4 className="text-xs font-black text-gray-900 uppercase tracking-wider flex items-center">
-                <ShieldCheck className="w-4 h-4 mr-1.5 text-blue-900" /> e-District Mandatory Documents Checklist
+                <ShieldCheck className="w-4 h-4 mr-1.5 text-[#1E3A8A]" /> e-District Mandatory Documents Checklist
               </h4>
-              <div className="space-y-2 text-xs font-semibold">
-                {verifyRequiredDocuments(selectedService.requiredDocuments).map((item, idx) => (
-                  <div key={idx} className="p-3 border border-gray-100 rounded-xl flex items-center justify-between bg-gray-50">
-                    <span className="text-gray-900">{item.name}</span>
-                    {item.available ? (
-                      <span className="inline-flex items-center text-[10px] text-emerald-700 font-extrabold bg-emerald-50 px-2 py-0.5 rounded-full">
-                        <CheckCircle className="w-3 h-3 mr-1" /> Vault Ready
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center text-[10px] text-amber-700 font-extrabold bg-amber-50 px-2 py-0.5 rounded-full">
-                        <AlertTriangle className="w-3 h-3 mr-1" /> Missing
-                      </span>
-                    )}
+
+              {(() => {
+                const requiredList = verifyRequiredDocuments(selectedService.requiredDocuments);
+                const totalDocs = requiredList.length;
+                const completedDocs = requiredList.filter(item => item.available).length;
+                const allUploaded = completedDocs === totalDocs;
+                const completionPercentage = totalDocs > 0 ? Math.round((completedDocs / totalDocs) * 100) : 0;
+
+                return (
+                  <div className="space-y-4">
+                    {/* Progress Counter & Progress Bar */}
+                    <div className="bg-[#F9FAFB] p-4 rounded-xl border border-gray-100 shadow-sm space-y-2.5">
+                      <div className="flex justify-between items-center text-xs font-black text-blue-950">
+                        <span>Documents Completed: {completedDocs}/{totalDocs}</span>
+                        <span className="text-[#1E3A8A] font-extrabold">{completionPercentage}% Complete</span>
+                      </div>
+                      
+                      <div className="w-full bg-gray-200 h-2.5 rounded-full overflow-hidden">
+                        <div 
+                          className="bg-[#1E3A8A] h-2.5 rounded-full transition-all duration-500" 
+                          style={{ width: `${completionPercentage}%` }}
+                        ></div>
+                      </div>
+
+                      {allUploaded && (
+                        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center space-x-2 text-[11px] font-black mt-2 animate-pulse">
+                          <span>✅ All Required Documents Uploaded</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Required Documents List */}
+                    <div className="space-y-2 text-xs font-semibold">
+                      {requiredList.map((item, idx) => {
+                        const isUploading = !!uploadingDocs[item.name];
+                        const docMeta = item.matchedDoc;
+
+                        // Retrieve and format dates
+                        const dateStr = docMeta?.uploadedAt || docMeta?.createdAt || '';
+                        let formattedDate = '';
+                        if (dateStr) {
+                          try {
+                            const date = new Date(dateStr);
+                            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                            formattedDate = `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+                          } catch (e) {
+                            formattedDate = dateStr.split('T')[0];
+                          }
+                        }
+
+                        // Status classification
+                        let status: 'Missing' | 'Uploaded' | 'Verified' = 'Missing';
+                        if (item.available) {
+                          if (docMeta?.status === 'Verified') {
+                            status = 'Verified';
+                          } else {
+                            status = 'Uploaded';
+                          }
+                        }
+
+                        return (
+                          <div key={idx} className="p-3 border border-gray-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between bg-white shadow-sm gap-3 hover:border-blue-200 transition">
+                            <div className="space-y-1">
+                              <span className="text-gray-950 font-extrabold block">{item.name}</span>
+                              {status === 'Uploaded' && formattedDate && (
+                                <span className="text-[10px] text-gray-500 block font-semibold">Uploaded on: {formattedDate}</span>
+                              )}
+                              {status === 'Verified' && formattedDate && (
+                                <span className="text-[10px] text-gray-500 block font-semibold text-emerald-800 bg-emerald-50/50 px-1.5 py-0.5 rounded w-max">
+                                  Verified on: {formattedDate}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center space-x-2.5 self-end sm:self-center">
+                              {isUploading ? (
+                                <span className="inline-flex items-center text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2 py-1 rounded-full animate-pulse">
+                                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-blue-700" /> Uploading...
+                                </span>
+                              ) : (
+                                <>
+                                  {status === 'Missing' && !allUploaded && (
+                                    <div className="flex items-center space-x-2">
+                                      <span className="inline-flex items-center text-[10px] text-red-600 font-extrabold bg-red-50 border border-red-100 px-2.5 py-1 rounded-full">
+                                        <AlertTriangle className="w-3.5 h-3.5 mr-1 text-red-500" /> Missing
+                                      </span>
+                                      
+                                      <label className="py-1 px-3 bg-[#1E3A8A] hover:bg-blue-950 text-white font-extrabold text-[10px] rounded-lg cursor-pointer flex items-center space-x-1 shadow transition">
+                                        <Upload className="w-3 h-3 text-white" />
+                                        <span>Upload</span>
+                                        <input
+                                          type="file"
+                                          accept="image/*,application/pdf"
+                                          className="hidden"
+                                          onChange={(e) => handleDirectUpload(e, item.name)}
+                                        />
+                                      </label>
+                                    </div>
+                                  )}
+
+                                  {status === 'Uploaded' && (
+                                    <span className="inline-flex items-center text-[10px] text-green-700 font-extrabold bg-green-50 border border-green-200 px-2.5 py-1 rounded-full">
+                                      <CheckCircle className="w-3.5 h-3.5 mr-1 text-green-600" /> ✓ Uploaded
+                                    </span>
+                                  )}
+
+                                  {status === 'Verified' && (
+                                    <span className="inline-flex items-center text-[10px] text-emerald-900 font-extrabold bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full shadow-sm">
+                                      <Award className="w-3.5 h-3.5 mr-1 text-emerald-700 fill-current" /> ✓ Verified
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                ))}
-              </div>
+                );
+              })()}
             </div>
 
             {/* Right Col: Eligibility & Launch parameters */}
@@ -471,6 +642,55 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
             <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-lg flex items-center">
               <CheckCircle className="w-4 h-4 mr-1.5" />
               {draftStatus}
+            </div>
+          )}
+
+          {userProfile.familyMembers && userProfile.familyMembers.length > 0 && (
+            <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-xl space-y-1.5 text-xs font-semibold">
+              <label className="block text-[10px] text-blue-900 font-extrabold uppercase">
+                Autofill for a Saved Family Member
+              </label>
+              <select
+                onChange={(e) => {
+                  const memberId = e.target.value;
+                  if (memberId === 'self') {
+                    setDraftForm({
+                      fullName: userProfile.fullName,
+                      mobile: userProfile.mobileNumber,
+                      email: userProfile.email,
+                      address: userProfile.address,
+                      state: userProfile.state || 'Odisha',
+                      district: userProfile.district,
+                      dob: userProfile.dob,
+                      gender: userProfile.gender,
+                      occupation: userProfile.occupation,
+                      aadhaarLast4: userProfile.aadhaarLast4 || ''
+                    });
+                  } else {
+                    const member = userProfile.familyMembers?.find(m => m.id === memberId);
+                    if (member) {
+                      setDraftForm({
+                        fullName: member.fullName,
+                        mobile: member.mobile || userProfile.mobileNumber,
+                        email: userProfile.email,
+                        address: userProfile.address,
+                        state: userProfile.state || 'Odisha',
+                        district: userProfile.district,
+                        dob: member.dob,
+                        gender: member.relationship === 'Father' || member.relationship === 'Child' ? 'Male' : member.relationship === 'Mother' ? 'Female' : '',
+                        occupation: 'Family Member',
+                        aadhaarLast4: member.aadhaarLast4
+                      });
+                    }
+                  }
+                }}
+                className="w-full bg-white border border-blue-200 p-2 rounded-lg text-xs font-black text-blue-950 focus:outline-none"
+              >
+                <option value="self">Fill for Self ({userProfile.fullName || 'User'})</option>
+                {userProfile.familyMembers.map(m => (
+                  <option key={m.id} value={m.id}>Fill for {m.fullName} ({m.relationship})</option>
+                ))}
+              </select>
             </div>
           )}
 
@@ -537,6 +757,40 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
                   className="w-full mt-1 bg-gray-50 border border-gray-200 p-2.5 rounded-lg text-xs font-extrabold text-gray-500"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-gray-500">Date of Birth</label>
+                <input
+                  type="date"
+                  value={draftForm.dob || ''}
+                  onChange={(e) => handleAutoFillSuggestion('dob', e.target.value)}
+                  className="w-full mt-1 bg-white border border-gray-200 p-2.5 rounded-lg text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-gray-500">Aadhaar (Last 4 Digits)</label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={draftForm.aadhaarLast4 || ''}
+                  onChange={(e) => handleAutoFillSuggestion('aadhaarLast4', e.target.value.replace(/\D/g, ''))}
+                  className="w-full mt-1 bg-white border border-gray-200 p-2.5 rounded-lg text-xs font-extrabold"
+                  placeholder="e.g. 5678"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-gray-500">Permanent Address Reference</label>
+              <textarea
+                rows={1}
+                value={draftForm.address || ''}
+                onChange={(e) => handleAutoFillSuggestion('address', e.target.value)}
+                className="w-full mt-1 bg-white border border-gray-200 p-2.5 rounded-lg text-xs focus:outline-none"
+                placeholder="Village/Street, Block, PIN"
+              ></textarea>
             </div>
           </div>
 

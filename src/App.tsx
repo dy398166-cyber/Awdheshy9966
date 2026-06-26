@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, query, where, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc, getDocs, limit, orderBy } from 'firebase/firestore';
-import { Shield, Sparkles, Loader2 } from 'lucide-react';
+import { Shield, Sparkles, Loader2, Mic } from 'lucide-react';
 
 // Types
 import { UserProfile, DocumentMeta, FormDraft, AccessHistory, ApplicationTrack, SupportTicket, Announcement, NotificationItem, ServiceDetail } from './types';
@@ -21,6 +21,8 @@ import AIChatAssistant from './components/AIChatAssistant';
 import NotificationCenter from './components/NotificationCenter';
 import SupportCenter from './components/SupportCenter';
 import AdminPanel from './components/AdminPanel';
+import AIDesk, { FormTemplate } from './components/AIDesk';
+import AIVoiceAssistant from './components/AIVoiceAssistant';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -30,6 +32,8 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState('home');
   const [activeWebViewService, setActiveWebViewService] = useState<ServiceDetail | null>(null);
   const [showAIChat, setShowAIChat] = useState(false);
+  const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
+  const [activeVoiceForm, setActiveVoiceForm] = useState<FormTemplate | null>(null);
   const [aiAssistantType, setAiAssistantType] = useState<'citizen' | 'student' | 'form_guide' | 'checklist' | 'eligibility' | 'recommendation'>('citizen');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
@@ -547,16 +551,6 @@ export default function App() {
               />
             )}
 
-            {currentTab === 'documents' && (
-              <DocumentVault
-                documents={documents}
-                onUploadDocument={handleUploadDocument}
-                onDeleteDocument={handleDeleteDocument}
-                onToggleFavorite={handleToggleFavoriteDocument}
-                onUpdateExpiry={handleUpdateDocumentExpiry}
-              />
-            )}
-
             {currentTab === 'tracker' && (
               <FormHistory
                 history={history}
@@ -567,11 +561,32 @@ export default function App() {
               />
             )}
 
+            {currentTab === 'ai-desk' && (
+              <AIDesk
+                userProfile={currentUser}
+                documents={documents}
+                drafts={drafts}
+                onUpdateProfile={handleUpdateProfile}
+                onSaveDraft={handleSaveDraft}
+                onRecordHistory={handleRecordHistory}
+                onNavigateToTab={setCurrentTab}
+                onStartVoiceFilling={(template) => {
+                  setActiveVoiceForm(template);
+                  setShowVoiceAssistant(true);
+                }}
+              />
+            )}
+
             {currentTab === 'profile' && (
               <ProfileTab
                 userProfile={currentUser}
                 onUpdateProfile={handleUpdateProfile}
                 onLogout={handleLogout}
+                documents={documents}
+                onUploadDocument={handleUploadDocument}
+                onDeleteDocument={handleDeleteDocument}
+                onToggleFavorite={handleToggleFavoriteDocument}
+                onUpdateExpiry={handleUpdateDocumentExpiry}
               />
             )}
           </>
@@ -590,6 +605,17 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* Floating Microphone Action Button */}
+      <div className="fixed right-4 bottom-32 z-30">
+        <button
+          onClick={() => setShowVoiceAssistant(true)}
+          className="p-3.5 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-500 hover:to-yellow-600 text-blue-950 rounded-full shadow-2xl hover:scale-110 active:scale-95 transition transform cursor-pointer border border-yellow-300 flex items-center justify-center animate-bounce"
+          title="Open AI Voice Assistant"
+        >
+          <Mic className="w-5 h-5 stroke-[2.5px]" />
+        </button>
+      </div>
 
       {/* Bottom core Navigation bar */}
       <BottomNavigation currentTab={currentTab} onTabChange={(tab) => { setCurrentTab(tab); setShowSupport(false); }} />
@@ -615,6 +641,20 @@ export default function App() {
         isOpen={showAIChat}
         onClose={() => setShowAIChat(false)}
         assistantType={aiAssistantType}
+      />
+
+      {/* 2.5 Real-Time Conversational Voice Assistant */}
+      <AIVoiceAssistant
+        userProfile={currentUser}
+        isOpen={showVoiceAssistant}
+        onClose={() => setShowVoiceAssistant(false)}
+        activeVoiceForm={activeVoiceForm}
+        onCloseVoiceForm={() => setActiveVoiceForm(null)}
+        onUpdateProfile={handleUpdateProfile}
+        onSaveDraft={handleSaveDraft}
+        documents={documents}
+        onOpenWebView={setActiveWebViewService}
+        onUploadDocument={handleUploadDocument}
       />
 
       {/* 3. Notifications alert slide-out */}

@@ -1,18 +1,34 @@
 import { useState, useEffect } from 'react';
 import { 
   User, Phone, MapPin, Mail, Calendar, Briefcase, QrCode, 
-  Shield, CheckCircle, RefreshCw, LogOut, Globe, WifiOff, Database 
+  Shield, CheckCircle, RefreshCw, LogOut, Globe, WifiOff, Database,
+  Users, Plus, Trash2, FolderOpen
 } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, FamilyMember, DocumentMeta } from '../types';
 import { TRANSLATIONS } from '../data/translations';
+import DocumentVault from './DocumentVault';
 
 interface ProfileTabProps {
   userProfile: UserProfile;
   onUpdateProfile: (profile: Partial<UserProfile>) => void;
   onLogout: () => void;
+  documents: DocumentMeta[];
+  onUploadDocument: (doc: any) => void;
+  onDeleteDocument: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onUpdateExpiry: (id: string, date: string) => void;
 }
 
-export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: ProfileTabProps) {
+export default function ProfileTab({ 
+  userProfile, 
+  onUpdateProfile, 
+  onLogout,
+  documents,
+  onUploadDocument,
+  onDeleteDocument,
+  onToggleFavorite,
+  onUpdateExpiry
+}: ProfileTabProps) {
   const [fullName, setFullName] = useState(userProfile.fullName || '');
   const [mobileNumber, setMobileNumber] = useState(userProfile.mobileNumber || '');
   const [address, setAddress] = useState(userProfile.address || '');
@@ -22,6 +38,17 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
   const [gender, setGender] = useState(userProfile.gender || '');
   const [occupation, setOccupation] = useState(userProfile.occupation || '');
   const [photoURL, setPhotoURL] = useState(userProfile.photoURL || '');
+  const [aadhaarLast4, setAadhaarLast4] = useState(userProfile.aadhaarLast4 || '');
+  const [educationDetails, setEducationDetails] = useState(userProfile.educationDetails || '');
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>(userProfile.familyMembers || []);
+
+  // Family Member form states
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberRel, setNewMemberRel] = useState<'Father' | 'Mother' | 'Spouse' | 'Child' | 'Other'>('Father');
+  const [newMemberDob, setNewMemberDob] = useState('');
+  const [newMemberAadhaar, setNewMemberAadhaar] = useState('');
+  const [newMemberMobile, setNewMemberMobile] = useState('');
+  const [showAddMember, setShowAddMember] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState('');
   const [showQR, setShowQR] = useState(false);
@@ -32,7 +59,7 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
 
   // Auto-calculate profile completeness score based on filled fields
   useEffect(() => {
-    const fields = [fullName, mobileNumber, address, state, district, dob, gender, occupation];
+    const fields = [fullName, mobileNumber, address, state, district, dob, gender, occupation, aadhaarLast4, educationDetails];
     const filledCount = fields.filter(f => f && f.toString().trim().length > 0).length;
     const completeness = Math.round((filledCount / fields.length) * 100);
     
@@ -40,7 +67,7 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
     if (completeness !== userProfile.profileCompleteness) {
       onUpdateProfile({ profileCompleteness: completeness });
     }
-  }, [fullName, mobileNumber, address, state, district, dob, gender, occupation]);
+  }, [fullName, mobileNumber, address, state, district, dob, gender, occupation, aadhaarLast4, educationDetails]);
 
   // Handle saving
   const handleSave = () => {
@@ -54,6 +81,9 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
       dob,
       gender,
       occupation,
+      aadhaarLast4,
+      educationDetails,
+      familyMembers,
       photoURL: photoURL || `https://api.dicebear.com/7.x/adventurer/svg?seed=${userProfile.uid}`
     });
     setTimeout(() => {
@@ -251,6 +281,38 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
             </div>
           </div>
 
+          <div>
+            <label className="block text-gray-500 uppercase text-[10px]">Aadhaar Last 4 Digits</label>
+            <div className="mt-1 relative">
+              <Shield className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                maxLength={4}
+                placeholder="e.g. 1234"
+                value={aadhaarLast4}
+                onChange={(e) => setAadhaarLast4(e.target.value.replace(/\D/g, ''))}
+                className="pl-9 w-full bg-white border border-gray-200 py-2.5 px-3 rounded-lg text-xs focus:outline-none focus:border-blue-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-gray-500 uppercase text-[10px]">Education Details</label>
+            <select
+              value={educationDetails}
+              onChange={(e) => setEducationDetails(e.target.value)}
+              className="mt-1 w-full bg-white border border-gray-200 py-2.5 px-3 rounded-lg text-xs focus:outline-none focus:border-blue-900"
+            >
+              <option value="">Select Highest Qualification</option>
+              <option value="10th Class Board">BSE 10th Board Pass</option>
+              <option value="12th Class Board">CHSE 12th Board Pass</option>
+              <option value="Diploma">Technical Diploma</option>
+              <option value="ITI Passout">ITI / Vocational Graduate</option>
+              <option value="Undergraduate">Undergraduate Degree (BA, BSc, BTech)</option>
+              <option value="Postgraduate">Postgraduate or higher</option>
+            </select>
+          </div>
+
           <div className="sm:col-span-2">
             <label className="block text-gray-500 uppercase text-[10px]">Detailed Permanent Address</label>
             <textarea
@@ -271,6 +333,176 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
           <span>{t.saveSync}</span>
         </button>
 
+      </div>
+
+      {/* Family Profile System Container */}
+      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+        <div className="flex justify-between items-center border-b border-gray-100 pb-3">
+          <h3 className="text-sm font-black text-blue-950 flex items-center">
+            <Users className="w-5 h-5 text-blue-900 mr-2" />
+            Family Profile System
+          </h3>
+          <button
+            onClick={() => setShowAddMember(!showAddMember)}
+            className="py-1.5 px-3 bg-blue-900 text-white hover:bg-blue-950 rounded-lg text-[10px] font-black flex items-center space-x-1 cursor-pointer transition shadow-sm"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Family Member</span>
+          </button>
+        </div>
+
+        {showAddMember && (
+          <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl space-y-4 text-xs font-semibold text-gray-700">
+            <h4 className="text-xs font-black text-blue-950">New Member Profile Coordinates</h4>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-gray-500 mb-1 uppercase text-[10px]">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Ramesh Mohapatra"
+                  value={newMemberName}
+                  onChange={(e) => setNewMemberName(e.target.value)}
+                  className="w-full bg-white border border-gray-200 p-2 rounded-lg text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-500 mb-1 uppercase text-[10px]">Relationship</label>
+                <select
+                  value={newMemberRel}
+                  onChange={(e) => setNewMemberRel(e.target.value as any)}
+                  className="w-full bg-white border border-gray-200 p-2 rounded-lg text-xs text-gray-700"
+                >
+                  <option value="Father">Father</option>
+                  <option value="Mother">Mother</option>
+                  <option value="Spouse">Spouse</option>
+                  <option value="Child">Child</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-gray-500 mb-1 uppercase text-[10px]">Date of Birth</label>
+                <input
+                  type="date"
+                  value={newMemberDob}
+                  onChange={(e) => setNewMemberDob(e.target.value)}
+                  className="w-full bg-white border border-gray-200 p-2 rounded-lg text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-500 mb-1 uppercase text-[10px]">Aadhaar Last 4 Digits</label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  placeholder="e.g. 9876"
+                  value={newMemberAadhaar}
+                  onChange={(e) => setNewMemberAadhaar(e.target.value.replace(/\D/g, ''))}
+                  className="w-full bg-white border border-gray-200 p-2 rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-gray-500 mb-1 uppercase text-[10px]">Mobile Number (Optional)</label>
+                <input
+                  type="tel"
+                  placeholder="e.g. 9439123456"
+                  value={newMemberMobile}
+                  onChange={(e) => setNewMemberMobile(e.target.value)}
+                  className="w-full bg-white border border-gray-200 p-2 rounded-lg text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAddMember(false)}
+                className="py-1.5 px-4 bg-gray-100 text-gray-700 font-bold rounded-lg cursor-pointer hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newMemberName || !newMemberDob || !newMemberAadhaar) {
+                    alert('Please provide Name, DOB, and Aadhaar Last 4 Digits');
+                    return;
+                  }
+                  const newMember: FamilyMember = {
+                    id: Math.random().toString(36).substring(2, 9),
+                    fullName: newMemberName,
+                    relationship: newMemberRel,
+                    dob: newMemberDob,
+                    aadhaarLast4: newMemberAadhaar,
+                    mobile: newMemberMobile || undefined
+                  };
+                  const updatedList = [...familyMembers, newMember];
+                  setFamilyMembers(updatedList);
+                  
+                  // Trigger sync to cloud
+                  onUpdateProfile({ familyMembers: updatedList });
+                  
+                  // Reset form
+                  setNewMemberName('');
+                  setNewMemberDob('');
+                  setNewMemberAadhaar('');
+                  setNewMemberMobile('');
+                  setNewMemberRel('Father');
+                  setShowAddMember(false);
+                }}
+                className="py-1.5 px-4 bg-blue-900 text-white font-black rounded-lg cursor-pointer hover:bg-blue-950"
+              >
+                Save Member
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {familyMembers.length > 0 ? (
+            familyMembers.map((member) => (
+              <div
+                key={member.id}
+                className="p-4 border border-gray-100 rounded-xl bg-gray-50 flex justify-between items-center hover:border-blue-900 transition"
+              >
+                <div className="space-y-0.5 text-xs font-semibold">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-extrabold text-blue-950 text-sm">{member.fullName}</span>
+                    <span className="text-[10px] text-blue-900 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full font-bold">
+                      {member.relationship}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-gray-500 font-medium">
+                    DOB: {member.dob} &bull; Aadhaar Last 4: {member.aadhaarLast4}
+                    {member.mobile && ` &bull; Mobile: ${member.mobile}`}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    const updatedList = familyMembers.filter(m => m.id !== member.id);
+                    setFamilyMembers(updatedList);
+                    onUpdateProfile({ familyMembers: updatedList });
+                  }}
+                  className="p-1.5 hover:bg-red-50 text-red-500 rounded-lg transition cursor-pointer"
+                  title="Remove Family Member"
+                >
+                  <Trash2 className="w-4.5 h-4.5" />
+                </button>
+              </div>
+            ))
+          ) : (
+            <div className="p-8 text-center border-2 border-dashed border-gray-100 rounded-xl space-y-2 text-xs">
+              <Users className="w-10 h-10 text-gray-300 mx-auto" />
+              <p className="text-gray-500 font-extrabold">No Family Members Saved</p>
+              <p className="text-[10px] text-gray-400 font-medium">Add members to auto-populate state certificate forms for them in one click.</p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Language Preferences and Offline Mode Card */}
@@ -342,6 +574,27 @@ export default function ProfileTab({ userProfile, onUpdateProfile, onLogout }: P
               <p>Device data indices are fully synchronized with Firestore over SSL encryption under independent user authorization.</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* My Vault & Tools Section */}
+      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+        <h3 className="text-sm font-black text-[#1E3A8A] flex items-center border-b border-gray-100 pb-3">
+          <FolderOpen className="w-5 h-5 text-blue-900 mr-2" />
+          My Vault & Tools
+        </h3>
+        <p className="text-xs text-gray-500 font-medium">
+          Securely manage your personal and citizen identification documents. Documents uploaded here can be instantly auto-filled into any state service forms.
+        </p>
+        
+        <div className="border border-gray-100 rounded-2xl overflow-hidden bg-gray-50/50">
+          <DocumentVault
+            documents={documents}
+            onUploadDocument={onUploadDocument}
+            onDeleteDocument={onDeleteDocument}
+            onToggleFavorite={onToggleFavorite}
+            onUpdateExpiry={onUpdateExpiry}
+          />
         </div>
       </div>
 
