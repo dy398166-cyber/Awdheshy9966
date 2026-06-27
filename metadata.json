@@ -1,6 +1,6 @@
 {
   "name": "Self Fill Forms",
-  "description": "Smart Form Assistant & Citizen Service Helper - An independent form assistance platform designed to simplify document management, student services, and application tracking.",
-  "requestFramePermissions": ["camera", "microphone"],
+  "description": "Independent citizen assistant featuring a simple category-based government service portal, official authentic links, and interactive profile-linked form draft fillers.",
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -107,8 +107,10 @@ export interface NotificationItem {
   title: string;
   message: string;
   read: boolean;
+  isRead?: boolean;
   createdAt: string;
-  type?: 'announcement' | 'reminder' | 'system' | 'expiry';
+  timestamp?: string;
+  type?: 'announcement' | 'reminder' | 'system' | 'expiry' | 'info' | 'alert' | 'success' | 'update';
 }
 
 export interface ServiceDetail {
@@ -117,6 +119,7 @@ export interface ServiceDetail {
   category: string;
   description: string;
   requiredDocuments: string[];
+  optionalDocuments?: string[];
   eligibilityInfo: string;
   externalLink: string;
 }

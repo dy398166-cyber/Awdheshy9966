@@ -32,7 +32,7 @@ export default function ProfileTab({
   const [fullName, setFullName] = useState(userProfile.fullName || '');
   const [mobileNumber, setMobileNumber] = useState(userProfile.mobileNumber || '');
   const [address, setAddress] = useState(userProfile.address || '');
-  const [state, setState] = useState(userProfile.state || 'Odisha');
+  const [state, setState] = useState(userProfile.state || 'State');
   const [district, setDistrict] = useState(userProfile.district || '');
   const [dob, setDob] = useState(userProfile.dob || '');
   const [gender, setGender] = useState(userProfile.gender || '');
@@ -268,7 +268,7 @@ export default function ProfileTab({
           </div>
 
           <div>
-            <label className="block text-gray-500 uppercase text-[10px]">District (Odisha)</label>
+            <label className="block text-gray-500 uppercase text-[10px]">District / Region</label>
             <div className="mt-1 relative">
               <MapPin className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
               <input

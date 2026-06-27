@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, query, where, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc, getDocs, limit, orderBy } from 'firebase/firestore';
-import { Shield, Sparkles, Loader2, Mic } from 'lucide-react';
+import { Shield, Loader2 } from 'lucide-react';
 
 // Types
 import { UserProfile, DocumentMeta, FormDraft, AccessHistory, ApplicationTrack, SupportTicket, Announcement, NotificationItem, ServiceDetail } from './types';
+import { compressBase64Image } from './utils';
 
 // Components
 import AuthScreen from './components/AuthScreen';
@@ -17,12 +18,10 @@ import WebViewCenter from './components/WebViewCenter';
 import DocumentVault from './components/DocumentVault';
 import FormHistory from './components/FormHistory';
 import ProfileTab from './components/ProfileTab';
-import AIChatAssistant from './components/AIChatAssistant';
+import JobHub from './components/JobHub';
 import NotificationCenter from './components/NotificationCenter';
 import SupportCenter from './components/SupportCenter';
 import AdminPanel from './components/AdminPanel';
-import AIDesk, { FormTemplate } from './components/AIDesk';
-import AIVoiceAssistant from './components/AIVoiceAssistant';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -31,22 +30,9 @@ export default function App() {
   // Layout tabs & Overlay toggles
   const [currentTab, setCurrentTab] = useState('home');
   const [activeWebViewService, setActiveWebViewService] = useState<ServiceDetail | null>(null);
-  const [showAIChat, setShowAIChat] = useState(false);
-  const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
-  const [activeVoiceForm, setActiveVoiceForm] = useState<FormTemplate | null>(null);
-  const [aiAssistantType, setAiAssistantType] = useState<'citizen' | 'student' | 'form_guide' | 'checklist' | 'eligibility' | 'recommendation'>('citizen');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
-
-  const handleToggleAIChat = (type?: any) => {
-    if (type && typeof type === 'string') {
-      setAiAssistantType(type as any);
-    } else {
-      setAiAssistantType('citizen');
-    }
-    setShowAIChat(true);
-  };
 
   // Firestore Collections States
   const [documents, setDocuments] = useState<DocumentMeta[]>([]);
@@ -58,6 +44,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [favoritesList, setFavoritesList] = useState<string[]>([]);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const [hasCheckedUpdates, setHasCheckedUpdates] = useState(false);
 
   // 1. Auth Listener
   useEffect(() => {
@@ -83,7 +70,7 @@ export default function App() {
               mobileNumber: '',
               email: firebaseUser.email || '',
               address: '',
-              state: 'Odisha',
+              state: 'State',
               district: '',
               dob: '',
               gender: '',
@@ -114,6 +101,45 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
+
+  // 1.5 Seed Dynamic System Update Notifications
+  useEffect(() => {
+    if (!currentUser || hasCheckedUpdates) return;
+
+    const checkAndSeed = async () => {
+      try {
+        const qUpdate = query(
+          collection(db, 'notifications'),
+          where('userId', '==', currentUser.uid),
+          where('title', '==', 'System Update: New Certificate Forms Configured')
+        );
+        const snap = await getDocs(qUpdate);
+        if (snap.empty) {
+          await addDoc(collection(db, 'notifications'), {
+            userId: currentUser.uid,
+            title: 'System Update: New Certificate Forms Configured',
+            message: 'The Other Category forms have been updated. Income & Asset Verification is replaced with new Income, Caste, and Resident Certificate application templates supporting real-time camera scans and smart OCR.',
+            read: false,
+            createdAt: new Date().toISOString(),
+            type: 'update'
+          });
+
+          await addDoc(collection(db, 'notifications'), {
+            userId: currentUser.uid,
+            title: 'Feature Update: Camera Scan & Smart OCR',
+            message: 'You can now upload document scans via your camera or local files. The smart OCR engine automatically extracts structured metadata and pre-fills your profile form fields.',
+            read: false,
+            createdAt: new Date().toISOString(),
+            type: 'info'
+          });
+        }
+        setHasCheckedUpdates(true);
+      } catch (err) {
+        console.error('Error checking system update notifications:', err);
+      }
+    };
+    checkAndSeed();
+  }, [currentUser, hasCheckedUpdates]);
 
   // 2. Real-time Firestore Subscriptions for authenticated users
   useEffect(() => {
@@ -237,8 +263,10 @@ export default function App() {
   const handleUploadDocument = async (docData: Omit<DocumentMeta, 'id' | 'createdAt'>) => {
     if (!currentUser) return;
     try {
+      const compressedUrl = await compressBase64Image(docData.url);
       await addDoc(collection(db, 'documents'), {
         ...docData,
+        url: compressedUrl,
         userId: currentUser.uid,
         createdAt: new Date().toISOString()
       });
@@ -508,7 +536,6 @@ export default function App() {
         userProfile={currentUser}
         unreadNotifications={unreadNotifsCount}
         onNavigateToTab={(tab) => { setCurrentTab(tab); setShowSupport(false); }}
-        onToggleAIChat={() => handleToggleAIChat('citizen')}
         onOpenNotifications={() => setShowNotifications(true)}
         onOpenSupport={() => { setShowSupport(true); setCurrentTab(''); }}
       />
@@ -526,54 +553,17 @@ export default function App() {
             {currentTab === 'home' && (
               <HomeDashboard
                 userProfile={currentUser}
-                announcements={announcements}
-                applications={applications}
-                documentsCount={documents.length}
-                draftsCount={drafts.length}
-                favoritesList={favoritesList}
                 onNavigateToTab={setCurrentTab}
-                onSelectService={(service) => { setActiveWebViewService(service); }}
-                onToggleAIChat={handleToggleAIChat}
-                onOpenNotifications={() => setShowNotifications(true)}
-              />
-            )}
-
-            {currentTab === 'student' && (
-              <ServicesCenter
-                userProfile={currentUser}
                 documents={documents}
-                drafts={drafts}
-                favoritesList={favoritesList}
-                onToggleFavorite={handleToggleFavoriteService}
-                onOpenWebView={(service) => { setActiveWebViewService(service); }}
-                onSaveDraft={handleSaveDraft}
-                onRecordHistory={handleRecordHistory}
+                onUploadDocument={handleUploadDocument}
+                onOpenWebView={setActiveWebViewService}
               />
             )}
 
-            {currentTab === 'tracker' && (
-              <FormHistory
-                history={history}
-                applications={applications}
-                onAddApplication={handleAddApplication}
-                onDeleteApplication={handleDeleteApplication}
-                onUpdateApplicationStatus={handleUpdateApplicationStatus}
-              />
-            )}
-
-            {currentTab === 'ai-desk' && (
-              <AIDesk
+            {currentTab === 'jobs' && (
+              <JobHub
                 userProfile={currentUser}
-                documents={documents}
-                drafts={drafts}
-                onUpdateProfile={handleUpdateProfile}
-                onSaveDraft={handleSaveDraft}
-                onRecordHistory={handleRecordHistory}
-                onNavigateToTab={setCurrentTab}
-                onStartVoiceFilling={(template) => {
-                  setActiveVoiceForm(template);
-                  setShowVoiceAssistant(true);
-                }}
+                onOpenWebView={setActiveWebViewService}
               />
             )}
 
@@ -593,30 +583,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Admin Entry Button for Demo Admins */}
-      {isAdminUser && (
-        <div className="fixed right-4 bottom-20 z-30">
-          <button
-            onClick={() => setShowAdminPanel(true)}
-            className="flex items-center space-x-1.5 py-2 px-3 bg-blue-950 text-white border border-yellow-400 rounded-xl text-xs font-bold hover:bg-black transition shadow-lg cursor-pointer"
-          >
-            <Shield className="w-4 h-4 text-yellow-400" />
-            <span>Admin Desk</span>
-          </button>
-        </div>
-      )}
-
-      {/* Floating Microphone Action Button */}
-      <div className="fixed right-4 bottom-32 z-30">
-        <button
-          onClick={() => setShowVoiceAssistant(true)}
-          className="p-3.5 bg-gradient-to-r from-yellow-400 to-yellow-500 hover:from-yellow-500 hover:to-yellow-600 text-blue-950 rounded-full shadow-2xl hover:scale-110 active:scale-95 transition transform cursor-pointer border border-yellow-300 flex items-center justify-center animate-bounce"
-          title="Open AI Voice Assistant"
-        >
-          <Mic className="w-5 h-5 stroke-[2.5px]" />
-        </button>
-      </div>
-
       {/* Bottom core Navigation bar */}
       <BottomNavigation currentTab={currentTab} onTabChange={(tab) => { setCurrentTab(tab); setShowSupport(false); }} />
 
@@ -634,28 +600,6 @@ export default function App() {
           onRecordHistory={handleRecordHistory}
         />
       )}
-
-      {/* 2. Interactive AI Chat Assistant */}
-      <AIChatAssistant
-        userProfile={currentUser}
-        isOpen={showAIChat}
-        onClose={() => setShowAIChat(false)}
-        assistantType={aiAssistantType}
-      />
-
-      {/* 2.5 Real-Time Conversational Voice Assistant */}
-      <AIVoiceAssistant
-        userProfile={currentUser}
-        isOpen={showVoiceAssistant}
-        onClose={() => setShowVoiceAssistant(false)}
-        activeVoiceForm={activeVoiceForm}
-        onCloseVoiceForm={() => setActiveVoiceForm(null)}
-        onUpdateProfile={handleUpdateProfile}
-        onSaveDraft={handleSaveDraft}
-        documents={documents}
-        onOpenWebView={setActiveWebViewService}
-        onUploadDocument={handleUploadDocument}
-      />
 
       {/* 3. Notifications alert slide-out */}
       <NotificationCenter

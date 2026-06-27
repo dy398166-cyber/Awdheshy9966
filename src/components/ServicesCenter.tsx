@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Search, ChevronRight, ClipboardList, Sparkles, GraduationCap, 
+  Search, ChevronRight, ClipboardList, GraduationCap, 
   Briefcase, Calculator, Eye, Bookmark, ExternalLink, ShieldCheck, 
   CheckCircle, XCircle, AlertTriangle, FileText, Download, Save, 
-  RefreshCw, Award, BookOpen, AlertCircle, Send, HelpCircle,
+  RefreshCw, BookOpen, AlertCircle, Send, HelpCircle,
   Upload, Loader2
 } from 'lucide-react';
 import { UserProfile, ServiceDetail, DocumentMeta, FormDraft } from '../types';
 import { SERVICES, CATEGORIES } from '../data/services';
 import { db, storage } from '../firebase';
+import { compressBase64Image } from '../utils';
 import { collection, addDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
@@ -47,20 +48,13 @@ export default function ServicesCenter({
   const [studentCategory, setStudentCategory] = useState<'scholarship' | 'colleges' | 'results'>('scholarship');
 
   // States for Employment Hub
-  const [jobCategory, setJobCategory] = useState<'alerts' | 'resume' | 'interview'>('alerts');
+  const [jobCategory, setJobCategory] = useState<'alerts' | 'resume'>('alerts');
   const [jobSearch, setJobSearch] = useState('');
   const [resumeName, setResumeName] = useState(userProfile.fullName || '');
   const [resumeSkills, setResumeSkills] = useState('Office Administration, Document Handling, Microsoft Office, Typing');
   const [resumeExperience, setResumeExperience] = useState('Office Assistant at Block Development Office (6 months internship)');
   const [resumeEducation, setResumeEducation] = useState('CHSE 12th Board Passout, Odisha');
   const [resumeSaved, setResumeSaved] = useState(false);
-
-  // States for Interview Prep
-  const [interviewRole, setInterviewRole] = useState<'clerical' | 'scholarship_board' | 'general'>('clerical');
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [userAnswerInput, setUserAnswerInput] = useState('');
-  const [aiInterviewFeedback, setAiInterviewFeedback] = useState('');
-  const [loadingFeedback, setLoadingFeedback] = useState(false);
 
   // States for Eligibility Checker
   const [incomeVal, setIncomeVal] = useState('200000');
@@ -113,12 +107,13 @@ export default function ServicesCenter({
       } catch (storageErr) {
         console.warn("Firebase Storage upload failed, using FileReader fallback:", storageErr);
         // Fallback to Base64 in Firestore if Storage fails
-        downloadUrl = await new Promise<string>((resolve, reject) => {
+        const rawUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result as string);
           reader.onerror = (err) => reject(err);
           reader.readAsDataURL(file);
         });
+        downloadUrl = await compressBase64Image(rawUrl);
       }
 
       // Helper to map document category
@@ -227,63 +222,7 @@ export default function ServicesCenter({
     setTimeout(() => setResumeSaved(false), 4000);
   };
 
-  // Interview Questions Catalog
-  const INTERVIEW_QUESTIONS = {
-    clerical: [
-      "Why do you want to work as a Clerical Assistant in the Block Office?",
-      "How do you handle difficult citizens who are frustrated about pending certificate applications?",
-      "How do you ensure data accuracy when typing land-revenue or ration-card details?"
-    ],
-    scholarship_board: [
-      "How would you explain the importance of the State Scholarship scheme to a student from a rural background?",
-      "How would you handle verification of potentially suspicious income certificates?",
-      "Are you comfortable with handling high-volume online verification systems under SAMS?"
-    ],
-    general: [
-      "Tell us about your background and your educational journey in Odisha.",
-      "What skills do you think are most important for helping citizens fill forms?",
-      "How do you maintain focus and patience when executing repetitive administrative tasks?"
-    ]
-  };
 
-  const activeQuestions = INTERVIEW_QUESTIONS[interviewRole];
-
-  // Submit interview answer to AI for grading
-  const handleSubmitInterviewAnswer = async () => {
-    if (!userAnswerInput.trim()) return;
-    setLoadingFeedback(true);
-    setAiInterviewFeedback('');
-
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [
-            {
-              role: 'user',
-              content: `You are an expert interview coach for Odisha Administrative Services and local job preparation.
-Evaluate this answer for a mock interview question.
-Question: "${activeQuestions[currentQuestionIndex]}"
-Candidate's Answer: "${userAnswerInput}"
-
-Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest exactly how they can improve their terminology or tone to sound more professional.`
-            }
-          ],
-          userProfile
-        })
-      });
-
-      if (!response.ok) throw new Error('API failure');
-      const data = await response.json();
-      setAiInterviewFeedback(data.reply);
-    } catch (err) {
-      console.error(err);
-      setAiInterviewFeedback("Excellent attempt! Tip: Emphasize your dedication, computer typing accuracy, and public service patience to stand out.");
-    } finally {
-      setLoadingFeedback(false);
-    }
-  };
 
   // Job alerts data (No fake placeholder analytics)
   const JOB_ALERTS_CATALOG = [
@@ -590,6 +529,92 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
                         );
                       })}
                     </div>
+
+                    {/* Optional Documents Section */}
+                    {selectedService.optionalDocuments && selectedService.optionalDocuments.length > 0 && (
+                      <div className="pt-4 mt-4 border-t border-gray-100">
+                        <h4 className="text-xs font-black text-gray-500 uppercase tracking-wider flex items-center mb-2">
+                          <FileText className="w-4 h-4 mr-1.5 text-gray-400" /> Optional Documents (NOT MANDATORY)
+                        </h4>
+                        <div className="space-y-2 text-xs font-semibold">
+                          {verifyRequiredDocuments(selectedService.optionalDocuments).map((item, idx) => {
+                            const isUploading = !!uploadingDocs[item.name];
+                            const docMeta = item.matchedDoc;
+                            const dateStr = docMeta?.uploadedAt || docMeta?.createdAt || '';
+                            let formattedDate = '';
+                            if (dateStr) {
+                              try {
+                                const date = new Date(dateStr);
+                                const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                                formattedDate = `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+                              } catch (e) {
+                                formattedDate = dateStr.split('T')[0];
+                              }
+                            }
+                            let status: 'Missing' | 'Uploaded' | 'Verified' = 'Missing';
+                            if (item.available) {
+                              if (docMeta?.status === 'Verified') {
+                                status = 'Verified';
+                              } else {
+                                status = 'Uploaded';
+                              }
+                            }
+                            return (
+                              <div key={idx} className="p-3 border border-gray-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between bg-[#FAFAFA] shadow-xs gap-3 hover:border-gray-300 transition animate-fade-in">
+                                <div className="space-y-1">
+                                  <span className="text-gray-600 font-bold block">{item.name}</span>
+                                  {status === 'Uploaded' && formattedDate && (
+                                    <span className="text-[10px] text-gray-500 block font-semibold">Uploaded on: {formattedDate}</span>
+                                  )}
+                                  {status === 'Verified' && formattedDate && (
+                                    <span className="text-[10px] text-gray-500 block font-semibold text-emerald-800 bg-emerald-50/50 px-1.5 py-0.5 rounded w-max">
+                                      Verified on: {formattedDate}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center space-x-2.5 self-end sm:self-center">
+                                  {isUploading ? (
+                                    <span className="inline-flex items-center text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2 py-1 rounded-full animate-pulse">
+                                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-blue-700" /> Uploading...
+                                    </span>
+                                  ) : (
+                                    <>
+                                      {status === 'Missing' && (
+                                        <div className="flex items-center space-x-2">
+                                          <span className="inline-flex items-center text-[9px] text-gray-500 font-extrabold bg-gray-100 px-2 py-0.5 rounded-full">
+                                            Optional
+                                          </span>
+                                          <label className="py-1 px-3 bg-gray-500 hover:bg-gray-600 text-white font-extrabold text-[10px] rounded-lg cursor-pointer flex items-center space-x-1 shadow transition">
+                                            <Upload className="w-3 h-3 text-white" />
+                                            <span>Upload</span>
+                                            <input
+                                              type="file"
+                                              accept="image/*,application/pdf"
+                                              className="hidden"
+                                              onChange={(e) => handleDirectUpload(e, item.name)}
+                                            />
+                                          </label>
+                                        </div>
+                                      )}
+                                      {status === 'Uploaded' && (
+                                        <span className="inline-flex items-center text-[10px] text-green-700 font-extrabold bg-green-50 border border-green-200 px-2.5 py-1 rounded-full">
+                                          <CheckCircle className="w-3.5 h-3.5 mr-1 text-green-600" /> ✓ Uploaded
+                                        </span>
+                                      )}
+                                      {status === 'Verified' && (
+                                        <span className="inline-flex items-center text-[10px] text-emerald-900 font-extrabold bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full shadow-sm">
+                                          <Award className="w-3.5 h-3.5 mr-1 text-emerald-700 fill-current" /> ✓ Verified
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -605,8 +630,8 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
                   onClick={() => handleStartDraft(selectedService)}
                   className="w-full py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-black text-xs rounded-xl flex items-center justify-center space-x-1.5 shadow-sm transition"
                 >
-                  <Sparkles className="w-4 h-4 text-yellow-300" />
-                  <span>Start AI Draft Form Filler</span>
+                  <ClipboardList className="w-4 h-4 text-yellow-300" />
+                  <span>Initialize Draft Form</span>
                 </button>
 
                 <button
@@ -1014,7 +1039,7 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
           </div>
 
           {/* Job Sections selector */}
-          <div className="grid grid-cols-3 border border-gray-200 rounded-xl p-1 text-center bg-gray-50">
+          <div className="grid grid-cols-2 border border-gray-200 rounded-xl p-1 text-center bg-gray-50">
             <button
               onClick={() => setJobCategory('alerts')}
               className={`py-2 text-xs font-black rounded-lg transition cursor-pointer ${
@@ -1030,14 +1055,6 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
               }`}
             >
               Resume Builder
-            </button>
-            <button
-              onClick={() => setJobCategory('interview')}
-              className={`py-2 text-xs font-black rounded-lg transition cursor-pointer ${
-                jobCategory === 'interview' ? 'bg-white text-blue-900 shadow' : 'text-gray-500'
-              }`}
-            >
-              Interview Prep
             </button>
           </div>
 
@@ -1156,83 +1173,7 @@ Provide constructive 3-4 sentence feedback. Give a score out of 10 and suggest e
             </div>
           )}
 
-          {/* Interview Preparation section */}
-          {jobCategory === 'interview' && (
-            <div className="space-y-4 text-xs font-semibold">
-              <div className="bg-blue-50 border-l-4 border-blue-900 p-3.5 rounded-r-xl">
-                <p className="text-xs font-bold text-blue-950">AI Interview Preparation Helper</p>
-                <p className="text-[10px] text-gray-500 mt-0.5 leading-relaxed">
-                  Practice typing responses for state administrative positions and let Gemini evaluate your clarity, tone, and grammar.
-                </p>
-              </div>
 
-              {/* Selection */}
-              <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
-                <button
-                  onClick={() => { setInterviewRole('clerical'); setCurrentQuestionIndex(0); setAiInterviewFeedback(''); setUserAnswerInput(''); }}
-                  className={`py-2 border rounded-xl transition ${interviewRole === 'clerical' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'}`}
-                >
-                  Clerical / Asst
-                </button>
-                <button
-                  onClick={() => { setInterviewRole('scholarship_board'); setCurrentQuestionIndex(0); setAiInterviewFeedback(''); setUserAnswerInput(''); }}
-                  className={`py-2 border rounded-xl transition ${interviewRole === 'scholarship_board' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'}`}
-                >
-                  Scholarship Rep
-                </button>
-                <button
-                  onClick={() => { setInterviewRole('general'); setCurrentQuestionIndex(0); setAiInterviewFeedback(''); setUserAnswerInput(''); }}
-                  className={`py-2 border rounded-xl transition ${interviewRole === 'general' ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'}`}
-                >
-                  General Service
-                </button>
-              </div>
-
-              {/* Active question */}
-              <div className="p-4 border border-gray-200 rounded-xl space-y-3 bg-white">
-                <span className="text-[10px] text-gray-400 font-bold uppercase block">Question {currentQuestionIndex + 1} of 3</span>
-                <p className="text-sm font-black text-gray-950 leading-snug">{activeQuestions[currentQuestionIndex]}</p>
-                
-                <textarea
-                  value={userAnswerInput}
-                  onChange={(e) => setUserAnswerInput(e.target.value)}
-                  placeholder="Type your mock interview answer here..."
-                  rows={3}
-                  className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg text-xs"
-                ></textarea>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleSubmitInterviewAnswer}
-                    disabled={loadingFeedback}
-                    className="flex-1 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-lg text-xs font-black flex items-center justify-center space-x-1"
-                  >
-                    {loadingFeedback ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-yellow-300" />}
-                    <span>Submit & Grade Answer</span>
-                  </button>
-                  
-                  {currentQuestionIndex < 2 && (
-                    <button
-                      onClick={() => { setCurrentQuestionIndex(prev => prev + 1); setUserAnswerInput(''); setAiInterviewFeedback(''); }}
-                      className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs"
-                    >
-                      Next
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {aiInterviewFeedback && (
-                <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-xl space-y-1.5 text-[11px] text-yellow-950 leading-relaxed font-semibold">
-                  <p className="font-extrabold text-xs text-yellow-800 flex items-center">
-                    <Award className="w-4 h-4 mr-1 text-yellow-600" />
-                    Coach Evaluation Feedback
-                  </p>
-                  <p>{aiInterviewFeedback}</p>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
 

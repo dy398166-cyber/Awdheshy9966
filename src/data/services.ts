@@ -1,173 +1,210 @@
 import { ServiceDetail } from '../types';
 
 export const SERVICES: ServiceDetail[] = [
+  // 1. Education Related
   {
-    id: 'income-cert',
-    name: 'Income Certificate Guidance',
-    category: 'Citizen Services',
-    description: 'Apply for official certification of your annual family income for educational, scholarship, or welfare benefits.',
-    requiredDocuments: ['Aadhaar Card', 'Salary Slip or Land Revenue Receipt', 'Self-Declaration Form', 'Passport Size Photo'],
-    eligibilityInfo: 'Any resident citizen of Odisha who needs to certify their annual family income. Income limits depend on specific scheme requirements.',
-    externalLink: 'https://edistrict.odisha.gov.in/loginWindow.do'
+    id: 'higher-secondary-admission',
+    name: 'Higher Secondary Admission',
+    category: 'Education Related',
+    description: 'Online Admission Portal for Higher Secondary school selection and enrollment.',
+    requiredDocuments: ['Secondary School Certificate', 'School Leaving Certificate', 'Aadhaar Card', 'Passport Photo'],
+    eligibilityInfo: 'Students who have passed Secondary Matriculation or any recognized equivalent board.',
+    externalLink: 'https://example.com/admissions-hsc'
   },
   {
-    id: 'residence-cert',
-    name: 'Residence Certificate Guidance',
-    category: 'Citizen Services',
-    description: 'Obtain proof of local residence within the state of Odisha, essential for regional admissions, state jobs, and local government schemes.',
-    requiredDocuments: ['Aadhaar Card', 'Ration Card or Voter ID', 'Land Deed (Patta) or Electricity Bill', 'School Leaving Certificate'],
-    eligibilityInfo: 'Must be a continuous resident of Odisha for at least 1 year (or hold local land ownership records).',
-    externalLink: 'https://edistrict.odisha.gov.in/loginWindow.do'
+    id: 'undergraduate-admission',
+    name: 'Undergraduate Admission',
+    category: 'Education Related',
+    description: 'Online Degree Admission Portal for graduation selections across science, commerce, and arts courses.',
+    requiredDocuments: ['Higher Secondary Certificate', 'College Leaving Certificate', 'Aadhaar Card', 'Category Proof (if applicable)'],
+    eligibilityInfo: 'Students who have completed Higher Secondary (+2) level exams or equivalent recognized boards.',
+    externalLink: 'https://example.com/admissions-ug'
   },
   {
-    id: 'caste-cert',
-    name: 'Caste Certificate Guidance',
-    category: 'Citizen Services',
-    description: 'Official certification verifying belonging to specific reserved categories (SC/ST/OBC/SEBC) for reservation benefits.',
-    requiredDocuments: ['Aadhaar Card', 'Caste details of father/relatives', 'Land Revenue Copy (RoR)', 'Self-Declaration of Caste Status'],
-    eligibilityInfo: 'Must belong to SC, ST, OBC, or SEBC communities as recognized in the state of Odisha.',
-    externalLink: 'https://edistrict.odisha.gov.in/loginWindow.do'
+    id: 'medical-admission',
+    name: 'Medical Admissions Counseling',
+    category: 'Education Related',
+    description: 'State medical counseling system for professional healthcare courses under state college quotas.',
+    requiredDocuments: ['Entrance Admit Card', 'Entrance Score Card', 'Resident Proof Document', 'Secondary & HSC Certificates'],
+    eligibilityInfo: 'Candidates who qualified the national level medical entrance exam with matching domicile prerequisites.',
+    externalLink: 'https://example.com/medical-counseling'
   },
   {
-    id: 'birth-cert',
-    name: 'Birth Certificate Guidance',
-    category: 'Citizen Services',
-    description: 'Guidelines to register a birth and obtain an official, verified Birth Certificate in Odisha.',
-    requiredDocuments: ['Hospital Discharge Summary', 'Aadhaar Card of Parents', 'Verification Report from Local Block Authority'],
-    eligibilityInfo: 'Parents of the newborn or person seeking delayed birth registration (requires magistrate order for delay exceeding 1 year).',
-    externalLink: 'https://edistrict.odisha.gov.in/loginWindow.do'
+    id: 'vocational-admission',
+    name: 'Vocational Training Admission',
+    category: 'Education Related',
+    description: 'Technical education online admissions for Industrial & Vocational Training Institutes.',
+    requiredDocuments: ['Secondary School Marksheet', 'School Leaving Certificate', 'Aadhaar Card'],
+    eligibilityInfo: 'Applicants seeking practical trade credentials, minimum age requirement of 14 years.',
+    externalLink: 'https://example.com/vocational-admissions'
   },
   {
-    id: 'death-cert',
-    name: 'Death Certificate Guidance',
-    category: 'Citizen Services',
-    description: 'Official registration guidelines for requesting a verified copy of a Death Certificate for legal or insurance procedures.',
-    requiredDocuments: ['Hospital Death Summary', 'Aadhaar Card of Deceased', 'Voter ID of Applicant', 'Local Authority Consent Form'],
-    eligibilityInfo: 'Immediate relative or legal heir of the deceased individual residing in Odisha.',
-    externalLink: 'https://edistrict.odisha.gov.in/loginWindow.do'
+    id: 'nursing-admission',
+    name: 'Nursing Studies Enrollment',
+    category: 'Education Related',
+    description: 'Nursing counseling portal for healthcare diploma and bachelor courses selection.',
+    requiredDocuments: ['Science Marksheet', 'Residency Proof', 'Aadhaar Card', 'Medical Fitness Certificate'],
+    eligibilityInfo: 'Candidates passing qualifying Science exams meeting standard academic norms.',
+    externalLink: 'https://example.com/nursing-portal'
   },
   {
-    id: 'pension-services',
-    name: 'Pension Services',
-    category: 'Citizen Services',
-    description: 'Access guidelines and submit forms for Madhu Babu Pension Yojana (MBPY), Old Age, Widow, or Disability pension benefits.',
-    requiredDocuments: ['Aadhaar Card', 'Age Proof Certificate', 'Income Certificate (family income < Rs. 50,000/yr)', 'Disability Certificate (if applicable)', 'Bank Passbook'],
-    eligibilityInfo: 'Aged 60+ for Old Age Pension, or widows 18+, or individuals with certified disability of 40% or more, living below poverty line in Odisha.',
-    externalLink: 'https://ssepd.odisha.gov.in'
+    id: 'academic-scholarship',
+    name: 'Academic Scholarship Portal',
+    category: 'Education Related',
+    description: 'Consolidated scholarship portal facilitating merit-based and category-based financial aid payouts.',
+    requiredDocuments: ['Annual Income Proof', 'Category Proof', 'Previous Year Academic Record', 'Aadhaar Card', 'Bank Passbook'],
+    eligibilityInfo: 'Active students belonging to valid categories studying in recognized educational institutions.',
+    externalLink: 'https://example.com/scholarships'
   },
   {
-    id: 'ration-card',
-    name: 'Ration Card Guidance',
-    category: 'Citizen Services',
-    description: 'Steps to apply for a new Ration Card, add/remove family members, or transfer cards under NFSA/SFSS.',
-    requiredDocuments: ['Aadhaar Cards of All Family Members', 'Income Certificate', 'Residential Proof', 'Passport Size Photos of Head of Family'],
-    eligibilityInfo: 'Citizen families in Odisha who meet NFSA/SFSS eligibility criteria (excluding taxpayers, government employees, or vehicle owners).',
-    externalLink: 'http://pds.odisha.gov.in'
+    id: 'student-loan',
+    name: 'Student Loan Gateway',
+    category: 'Education Related',
+    description: 'Single-window access to check student loans, educational credit assistance, and interest support options.',
+    requiredDocuments: ['Admission Letter', 'Academic Fee Breakdown', 'Co-borrower Income Verification', 'Aadhaar Card'],
+    eligibilityInfo: 'Admitted students pursuing professional higher education in recognized institutes.',
+    externalLink: 'https://example.com/student-loans'
+  },
+
+  // 2. Hospital Related
+  {
+    id: 'birth-records',
+    name: 'Birth Registration & Records',
+    category: 'Hospital Related',
+    description: 'Apply for official registration of birth and obtain verified record documents from municipal authorities.',
+    requiredDocuments: ['Hospital Discharge Summary', 'Parent Identity Cards', 'Aadhaar Card', 'Address Proof'],
+    eligibilityInfo: 'Parents of the child, or immediate legal guardians. Requests are reviewed by local registrar.',
+    externalLink: 'https://example.com/birth-registry'
   },
   {
-    id: 'voter-services',
-    name: 'Voter Services',
-    category: 'Citizen Services',
-    description: 'Get details to register as a voter, apply for Voter ID, correct errors (Form 8), or change address (Form 8A).',
-    requiredDocuments: ['Aadhaar Card', 'Age Proof (10th certificate or DOB)', 'Address Proof (Electricity/Water Bill)', 'Passport Size Photo'],
-    eligibilityInfo: 'Indian Citizens residing in Odisha who have completed 18 years of age.',
-    externalLink: 'https://voters.eci.gov.in'
+    id: 'death-records',
+    name: 'Death Registry & Archives',
+    category: 'Hospital Related',
+    description: 'Submit registry requests for death entries and receive authenticated certification for legal heirs.',
+    requiredDocuments: ['Hospital Certification of Death', 'Deceased Identity Proof', 'Applicant ID Proof', 'Local Verification Form'],
+    eligibilityInfo: 'Immediate relatives or registered legal heirs of the deceased individual.',
+    externalLink: 'https://example.com/death-registry'
   },
   {
-    id: 'aadhaar-guidance',
-    name: 'Aadhaar Guidance',
-    category: 'Citizen Services',
-    description: 'Locate Aadhaar enrollment centers, book appointments, or update biometric and demographic records (Name, Address, Phone).',
-    requiredDocuments: ['Identity Proof (PAN/Voter/Passport)', 'Address Proof', 'Relationship Document (for children)'],
-    eligibilityInfo: 'Any individual resident in India. Open to all age groups.',
-    externalLink: 'https://myaadhaar.uidai.gov.in'
+    id: 'disability-records',
+    name: 'Disability Card & Assessment',
+    category: 'Hospital Related',
+    description: 'Welfare assessment portal for standard medical board evaluation and permanent identity cards.',
+    requiredDocuments: ['Medical Diagnosis Reports', 'Recent Portrait Photo', 'Aadhaar Card', 'Address Proof'],
+    eligibilityInfo: 'Any individual seeking formal medical board evaluation for specific bodily conditions.',
+    externalLink: 'https://example.com/disability-card'
+  },
+
+  // 3. Job Related
+  {
+    id: 'clerical-recruitment',
+    name: 'Clerical Recruitment Board',
+    category: 'Job Related',
+    description: 'Official recruitment portal for group administrative posts, state cadres, and executive clerk positions.',
+    requiredDocuments: ['Graduation Marksheet', 'Secondary Language Pass Certificate', 'Employment Registry Card'],
+    eligibilityInfo: 'Aged 18-38 years with a recognized bachelor degree or academic equivalent.',
+    externalLink: 'https://example.com/jobs-clerical'
+  },
+  {
+    id: 'subordinate-jobs',
+    name: 'Subordinate Careers Portal',
+    category: 'Job Related',
+    description: 'District level clerical, revenue, field work, and technical support job application board.',
+    requiredDocuments: ['Secondary/Diploma Certificates', 'Language Eligibility Proof', 'Aadhaar Card'],
+    eligibilityInfo: 'Candidates meeting local district-specific age and academic conditions.',
+    externalLink: 'https://example.com/jobs-district'
+  },
+  {
+    id: 'railway-careers',
+    name: 'Railway Careers System',
+    category: 'Job Related',
+    description: 'Public logistics and railway transport career openings for technical, office, and logistics roles.',
+    requiredDocuments: ['Class 10/12 Marksheet', 'ITI / Vocational Diploma (if applicable)', 'Aadhaar Card', 'Category Certificate'],
+    eligibilityInfo: 'Adult citizens satisfying physical, medical, and technical standard guidelines.',
+    externalLink: 'https://example.com/jobs-railway'
+  },
+  {
+    id: 'security-forces',
+    name: 'Security & Defence Selection',
+    category: 'Job Related',
+    description: 'National security services portal for selection into protective forces, defensive commissions, and corps.',
+    requiredDocuments: ['HSC Marksheet & Board Proof', 'Physical Assessment Form', 'Domicile Certificate', 'Character Certificate'],
+    eligibilityInfo: 'Candidates meeting required age brackets, physical fitness criteria, and medical screening criteria.',
+    externalLink: 'https://example.com/jobs-defense'
+  },
+  {
+    id: 'staff-selection',
+    name: 'Staff Selection Services',
+    category: 'Job Related',
+    description: 'Consolidated staff recruitment services for office assistants, investigators, and inspectors.',
+    requiredDocuments: ['Academic Certificates', 'Recent Portrait Photo', 'Aadhaar Card', 'Signature Verification'],
+    eligibilityInfo: 'Candidates satisfying the academic eligibility (Secondary to Graduation) for targeted job notifications.',
+    externalLink: 'https://example.com/jobs-ssc'
+  },
+
+  // 4. Other Services
+  {
+    id: 'income-cert-apply',
+    name: 'Income Certificate Apply',
+    category: 'Other Services',
+    description: 'Apply for a standard family income certificate to certify annual household earnings.',
+    requiredDocuments: ['Aadhar Card', 'Passport Size Photo', 'ROR (Land Record)'],
+    optionalDocuments: ['Income Proof (not mandatory)', 'RI Report (not mandatory)'],
+    eligibilityInfo: 'Individuals seeking formal verification of annual household income.',
+    externalLink: 'https://example.com/apply-income'
+  },
+  {
+    id: 'caste-cert-apply',
+    name: 'Caste Certificate Apply',
+    category: 'Other Services',
+    description: 'Apply for caste category certification to verify community status.',
+    requiredDocuments: ['Aadhar Card', 'Passport Size Photo', 'ROR (Land Record)', 'RI Report'],
+    optionalDocuments: ['Caste supporting proof (not mandatory)'],
+    eligibilityInfo: 'Qualified applicants residing in standard community limits.',
+    externalLink: 'https://example.com/apply-caste'
+  },
+  {
+    id: 'resident-cert-apply',
+    name: 'Resident Certificate Apply',
+    category: 'Other Services',
+    description: 'Apply for a standard local resident certificate verifying permanent domicile.',
+    requiredDocuments: ['Aadhar Card', 'Passport Size Photo', 'ROR (Land Record)', 'Electricity Bill'],
+    optionalDocuments: ['Additional Address Proof (not mandatory)'],
+    eligibilityInfo: 'Individuals verifying ongoing residence at their designated domicile address.',
+    externalLink: 'https://example.com/apply-resident'
+  },
+  {
+    id: 'voter-registration',
+    name: 'Voter Registration Service',
+    category: 'Other Services',
+    description: 'Voter services interface to submit new voter enrollments, coordinate corrections, or request replacements.',
+    requiredDocuments: ['Age Proof Document', 'Address Proof Document', 'Passport Size Photo'],
+    eligibilityInfo: 'Resident citizens who have completed or will have completed 18 years of age.',
+    externalLink: 'https://example.com/voter-portal'
+  },
+  {
+    id: 'tax-id-apply',
+    name: 'Tax Account ID Application',
+    category: 'Other Services',
+    description: 'Standard system to apply for a new Permanent Account Tax ID Card or execute name/address corrections.',
+    requiredDocuments: ['Aadhaar Card', 'Recent Passport Photo', 'Address Proof'],
+    eligibilityInfo: 'Any citizen, earner, or institutional representative seeking a designated tax identity ledger.',
+    externalLink: 'https://example.com/tax-id'
   },
   {
     id: 'driving-license',
-    name: 'Driving License Guidance',
-    category: 'Citizen Services',
-    description: 'Complete guidelines for applying for a Learners License, Driving License, or DL renewal via Sarathi parivahan.',
-    requiredDocuments: ['Aadhaar Card', 'Age Proof', 'Address Proof', 'Medical Certificate (Form 1A for 40+)', 'Passport Photos'],
-    eligibilityInfo: 'Aged 16+ for gearless 2-wheelers, 18+ for light motor vehicles, and 20+ for transport/commercial vehicles.',
-    externalLink: 'https://sarathi.parivahan.gov.in'
-  },
-  {
-    id: 'rti-assistant',
-    name: 'RTI Assistant',
-    category: 'Citizen Services',
-    description: 'Draft Right to Information (RTI) requests step-by-step to seek official public records from state departments.',
-    requiredDocuments: ['Aadhaar Card / Citizen ID', 'Specific public department name', 'Structured queries list'],
-    eligibilityInfo: 'Any citizen of India seeking public records from Odisha state authorities.',
-    externalLink: 'https://rtionline.odisha.gov.in'
-  },
-  {
-    id: 'scheme-finder',
-    name: 'Government Scheme Finder',
-    category: 'Citizen Services',
-    description: 'AI-assisted state welfare scheme finder based on your age, category, income, and profession.',
-    requiredDocuments: ['Income Proof', 'Caste Proof', 'Aadhaar Card'],
-    eligibilityInfo: 'Citizens of Odisha looking to search and filter schemes they might be entitled to.',
-    externalLink: 'https://odishaone.gov.in'
-  },
-  // ODISHA SERVICES
-  {
-    id: 'odisha-one',
-    name: 'Odisha One Services',
-    category: 'Odisha Services',
-    description: 'Single-window access to multi-departmental citizen services, utilities, and municipal licenses.',
-    requiredDocuments: ['Aadhaar Card', 'Voter Card', 'Mobile Number'],
-    eligibilityInfo: 'All citizens, businesses, and entities operating or residing in Odisha.',
-    externalLink: 'https://odishaone.gov.in'
-  },
-  {
-    id: 'edistrict-services',
-    name: 'e-District Services',
-    category: 'Odisha Services',
-    description: 'The core platform for issuing statutory certificates like Income, Caste, Resident, Guardianship, and Legal Heir.',
-    requiredDocuments: ['Aadhaar Card', 'RoR Copy (Land Record)', 'Self-Declaration'],
-    eligibilityInfo: 'Registered citizens of Odisha state.',
-    externalLink: 'https://edistrict.odisha.gov.in'
-  },
-  {
-    id: 'scholarship-services',
-    name: 'Scholarship Services',
-    category: 'Odisha Services',
-    description: 'State Scholarship Portal of Odisha, automating merit and post-matric scholarship disbursements.',
-    requiredDocuments: ['Aadhaar Card', 'Marksheet', 'Income Certificate', 'Caste Certificate'],
-    eligibilityInfo: 'Odisha domicile students currently pursuing pre-matric, post-matric, or professional higher education.',
-    externalLink: 'https://scholarship.odisha.gov.in'
-  },
-  {
-    id: 'college-admission',
-    name: 'College Admission Services',
-    category: 'Odisha Services',
-    description: 'SAMS Odisha (Student Academic Management System) for smooth online admissions in Higher Secondary (+2), Degree (+3), and ITI colleges.',
-    requiredDocuments: ['10th/12th Marksheet', 'School/College Leaving Certificate', 'Aadhaar Card', 'Caste Certificate (if claiming reservation)'],
-    eligibilityInfo: 'Students seeking academic admission within Odisha boards and universities.',
-    externalLink: 'https://samsodisha.gov.in'
-  },
-  {
-    id: 'student-welfare',
-    name: 'Student Welfare Services',
-    category: 'Odisha Services',
-    description: 'Access welfare programs like free laptops, Biju Yuva Sashaktikaran, bicycle distribution, and hostel support schemes.',
-    requiredDocuments: ['College Identity Card', 'Aadhaar Card', 'Academic Marksheet'],
-    eligibilityInfo: 'Underprivileged, tribal, or top-merit students enrolled in Odisha government educational organizations.',
-    externalLink: 'https://samsodisha.gov.in'
-  },
-  {
-    id: 'gov-recruitment',
-    name: 'Government Recruitment Information',
-    category: 'Odisha Services',
-    description: 'Access the latest recruitment notifications, eligibility requirements, and guidelines for OPSC, OSSC, and OSSSC boards.',
-    requiredDocuments: ['Educational certificates', 'Caste Certificate', 'Employment Exchange Card'],
-    eligibilityInfo: 'Job seekers who have completed Matric, Graduation, or professional diplomas and fit specific age criteria.',
-    externalLink: 'https://ossc.gov.in'
+    name: 'Driving License Registration',
+    category: 'Other Services',
+    description: 'Apply for standard operator permits, schedule learning exam bookings, or request permit renewals.',
+    requiredDocuments: ['Aadhaar Card', 'Identity Proof', 'Medical Self-Report Document', 'Passport Photo'],
+    eligibilityInfo: 'Minimum age of 18 years for regular light vehicles, or 16 years for gearless light vehicles.',
+    externalLink: 'https://example.com/driving-permits'
   }
 ];
 
 export const CATEGORIES = [
-  'All Services',
-  'Citizen Services',
-  'Odisha Services'
+  'Education Related',
+  'Hospital Related',
+  'Job Related',
+  'Other Services'
 ];

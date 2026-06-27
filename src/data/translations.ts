@@ -28,7 +28,7 @@ export interface TranslationSet {
 export const TRANSLATIONS: Record<'en' | 'hi' | 'or', TranslationSet> = {
   en: {
     appName: "Self Fill Forms",
-    tagline: "Odisha Citizen & Student Service AI Platform",
+    tagline: "Private Citizen & Student Service AI Platform",
     disclaimer: "Independent platform. Not affiliated with any official government portal.",
     welcome: "Namaskar",
     home: "Home",
@@ -54,7 +54,7 @@ export const TRANSLATIONS: Record<'en' | 'hi' | 'or', TranslationSet> = {
   },
   hi: {
     appName: "सेल्फ फिल फॉर्म्स",
-    tagline: "ओडिशा नागरिक और छात्र सेवा एआई प्लेटफार्म",
+    tagline: "निजी नागरिक और छात्र सेवा एआई प्लेटफार्म",
     disclaimer: "स्वतंत्र मंच। किसी भी आधिकारिक सरकारी पोर्टल से संबद्ध नहीं है।",
     welcome: "नमस्कार",
     home: "मुख्य पृष्ठ",
@@ -80,7 +80,7 @@ export const TRANSLATIONS: Record<'en' | 'hi' | 'or', TranslationSet> = {
   },
   or: {
     appName: "ସେଲ୍ଫ ଫିଲ୍ ଫର୍ମସ",
-    tagline: "ଓଡ଼ିଶା ନାଗରିକ ଓ ଛାତ୍ର ସେବା ଏଆଇ ପ୍ଲାଟଫର୍ମ",
+    tagline: "ନାଗରିକ ଓ ଛାତ୍ର ସେବା ଏଆଇ ପ୍ଲାଟଫର୍ମ",
     disclaimer: "ସ୍ୱତନ୍ତ୍ର ପ୍ଲାଟଫର୍ମ। କୌଣସି ସରକାରୀ ବିଭାଗ ସହିତ ଜଡିତ ନୁହେଁ।",
     welcome: "ନମସ୍କାର",
     home: "ମୁଖ୍ୟ ପୃଷ୍ଠା",

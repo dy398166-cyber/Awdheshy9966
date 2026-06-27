@@ -1,4 +1,4 @@
-import { Home, GraduationCap, ClipboardList, User, Sparkles } from 'lucide-react';
+import { Home, Briefcase, User } from 'lucide-react';
 
 interface BottomNavigationProps {
   currentTab: string;
@@ -7,10 +7,8 @@ interface BottomNavigationProps {
 
 export default function BottomNavigation({ currentTab, onTabChange }: BottomNavigationProps) {
   const tabs = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'ai-desk', label: 'AI Desk', icon: Sparkles },
-    { id: 'student', label: 'Student Hub', icon: GraduationCap },
-    { id: 'tracker', label: 'Tracker', icon: ClipboardList },
+    { id: 'home', label: 'Assistant', icon: Home },
+    { id: 'jobs', label: 'Job Hub', icon: Briefcase },
     { id: 'profile', label: 'Profile', icon: User },
   ];
 
@@ -26,8 +24,8 @@ export default function BottomNavigation({ currentTab, onTabChange }: BottomNavi
               onClick={() => onTabChange(tab.id)}
               className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-xl transition-all duration-200 cursor-pointer ${
                 isActive
-                  ? 'text-blue-900 font-bold scale-105 bg-blue-50'
-                  : 'text-gray-400 hover:text-blue-800'
+                  ? 'text-slate-900 font-bold scale-105 bg-slate-100'
+                  : 'text-gray-400 hover:text-slate-700'
               }`}
               id={`nav-tab-${tab.id}`}
             >

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithPopup, signInAnonymously } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { Shield, Key, Mail, User, Phone, CheckCircle, ArrowRight, Loader2, Sparkles, HelpCircle } from 'lucide-react';
+import { Shield, Key, Mail, User, Phone, CheckCircle, ArrowRight, Loader2, HelpCircle } from 'lucide-react';
 
 interface AuthScreenProps {
   onAuthSuccess: (user: any) => void;
@@ -41,7 +41,7 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           mobileNumber: mobileNumber || '',
           email: user.email || '',
           address: '',
-          state: 'Odisha',
+          state: 'State',
           district: '',
           dob: '',
           gender: '',
@@ -79,7 +79,7 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
             mobileNumber: '',
             email: user.email || '',
             address: '',
-            state: 'Odisha',
+            state: 'State',
             district: '',
             dob: '',
             gender: '',
@@ -137,7 +137,7 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           mobileNumber: user.phoneNumber || '',
           email: user.email || '',
           address: '',
-          state: 'Odisha',
+          state: 'State',
           district: '',
           dob: '',
           gender: '',
@@ -189,7 +189,7 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           mobileNumber: '9876543210',
           email: role === 'admin' ? 'admin@selffillforms.org' : 'awdheshy9966@gmail.com',
           address: 'Plot No. 124, Nayapalli, Bhubaneswar',
-          state: 'Odisha',
+          state: 'State',
           district: 'Khurda',
           dob: '1995-08-15',
           gender: 'Male',
@@ -396,7 +396,7 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
               onClick={() => handleDemoSignIn('user')}
               className="flex justify-center items-center py-2 px-3 border border-yellow-400 rounded-lg text-xs font-semibold text-blue-950 bg-yellow-400 hover:bg-yellow-500 cursor-pointer transition shadow-sm"
             >
-              <Sparkles className="w-4 h-4 mr-1 text-blue-900" />
+              <User className="w-4 h-4 mr-1 text-blue-900" />
               Demo Citizen
             </button>
             <button

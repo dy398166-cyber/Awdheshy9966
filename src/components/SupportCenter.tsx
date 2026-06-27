@@ -32,7 +32,7 @@ export default function SupportCenter({ tickets, onCreateTicket, onAddReply }: S
     },
     {
       q: "How does the Smart Form Assistant work?",
-      a: "When you prepare to open a portal like the Odisha e-District certificate login, you can trigger 'Fill Smart Draft'. The assistant formats your saved profile data and offers rapid auto-fill suggestions. You then copy-paste or verify and fill values securely."
+      a: "When you prepare to open a portal like the digital certificate login, you can trigger 'Fill Smart Draft'. The assistant formats your saved profile data and offers rapid auto-fill suggestions. You then copy-paste or verify and fill values securely."
     },
     {
       q: "What should I do if a government link is broken?",

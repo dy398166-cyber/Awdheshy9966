@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, FolderOpen, Upload, Star, Trash2, Edit3, Eye, FileText, Camera, Sliders, CheckCircle, HelpCircle, ArrowRight, Download, Calendar, AlertTriangle, RefreshCw, Award } from 'lucide-react';
+import { Search, FolderOpen, Upload, Star, Trash2, Edit3, Eye, FileText, Camera, Sliders, CheckCircle, HelpCircle, ArrowRight, Download, Calendar, AlertTriangle, RefreshCw, Award, Clock } from 'lucide-react';
 import { DocumentMeta } from '../types';
+import { compressBase64Image } from '../utils';
 import { jsPDF } from 'jspdf';
 import { db } from '../firebase';
+import { doc as fsDoc, updateDoc } from 'firebase/firestore';
 
 interface DocumentVaultProps {
   documents: DocumentMeta[];
@@ -19,9 +21,13 @@ export default function DocumentVault({
   onToggleFavorite,
   onUpdateExpiry
 }: DocumentVaultProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'vault' | 'scanner' | 'toolkit'>('vault');
+  const [activeSubTab, setActiveSubTab] = useState<'vault' | 'scanner' | 'toolkit' | 'expiry'>('vault');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+
+  // Inline Expiry edit states
+  const [editingDocId, setEditingDocId] = useState<string | null>(null);
+  const [tempExpiryDate, setTempExpiryDate] = useState<string>('');
 
   // New document manual inputs
   const [newDocName, setNewDocName] = useState('');
@@ -204,9 +210,11 @@ export default function DocumentVault({
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => {
+      reader.onload = async (event) => {
         if (event.target?.result) {
-          setCapturedImage(event.target.result as string);
+          const rawUrl = event.target.result as string;
+          const compressed = await compressBase64Image(rawUrl);
+          setCapturedImage(compressed);
           // Standard document margins
           setCropLeft(8);
           setCropRight(8);
@@ -419,6 +427,16 @@ export default function DocumentVault({
           <FileText className="w-4 h-4" />
           <span>PDF Toolkit</span>
         </button>
+
+        <button
+          onClick={() => setActiveSubTab('expiry')}
+          className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition shrink-0 cursor-pointer flex items-center justify-center space-x-1 ${
+            activeSubTab === 'expiry' ? 'bg-blue-900 text-white shadow-sm' : 'text-gray-500 hover:text-blue-900'
+          }`}
+        >
+          <Calendar className="w-4 h-4" />
+          <span>Expiry Timeline</span>
+        </button>
       </div>
 
       {/* -----------------------------------------------------------------------
@@ -586,8 +604,7 @@ export default function DocumentVault({
                           onClick={async () => {
                             try {
                               const nextStatus = doc.status === 'Verified' ? 'Uploaded' : 'Verified';
-                              const { doc: firestoreDoc, updateDoc } = await import('firebase/firestore');
-                              await updateDoc(firestoreDoc(db, 'documents', doc.id), {
+                              await updateDoc(fsDoc(db, 'documents', doc.id), {
                                 status: nextStatus,
                                 verifiedAt: nextStatus === 'Verified' ? new Date().toISOString() : null
                               });
@@ -1260,6 +1277,478 @@ export default function DocumentVault({
 
         </div>
       )}
+
+      {/* -----------------------------------------------------------------------
+          SUB-TAB: EXPIRY TIMELINE
+          ----------------------------------------------------------------------- */}
+      {activeSubTab === 'expiry' && (() => {
+        // Helper to calculate days remaining
+        const getDaysRemaining = (expiryDateStr: string) => {
+          const expiry = new Date(expiryDateStr);
+          const current = new Date();
+          expiry.setHours(0, 0, 0, 0);
+          current.setHours(0, 0, 0, 0);
+          const diffTime = expiry.getTime() - current.getTime();
+          return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        };
+
+        const expiredDocs = documents.filter(doc => doc.expiryDate && getDaysRemaining(doc.expiryDate) < 0);
+        const criticalDocs = documents.filter(doc => doc.expiryDate && getDaysRemaining(doc.expiryDate) >= 0 && getDaysRemaining(doc.expiryDate) <= 30);
+        const warningDocs = documents.filter(doc => doc.expiryDate && getDaysRemaining(doc.expiryDate) > 30 && getDaysRemaining(doc.expiryDate) <= 60);
+        const advisoryDocs = documents.filter(doc => doc.expiryDate && getDaysRemaining(doc.expiryDate) > 60 && getDaysRemaining(doc.expiryDate) <= 90);
+        const safeDocs = documents.filter(doc => doc.expiryDate && getDaysRemaining(doc.expiryDate) > 90);
+        const lifetimeDocs = documents.filter(doc => !doc.expiryDate);
+
+        return (
+          <div className="space-y-6">
+            {/* Header Info Banner */}
+            <div className="bg-gradient-to-r from-blue-900 to-indigo-950 text-white p-5 rounded-2xl shadow-sm space-y-2">
+              <div className="flex items-center space-x-2">
+                <Calendar className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-sm font-black text-white">Smart Document Expiry Tracker</h3>
+              </div>
+              <p className="text-xs text-blue-100 font-medium leading-relaxed">
+                Automated color-coded timeline monitoring for your critical identity files. Ensure your verification credentials remain fully active to avoid interruption during citizen state-service applications.
+              </p>
+            </div>
+
+            {/* Quick Stats overview cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-red-50 border border-red-100 p-4 rounded-xl text-center space-y-1">
+                <span className="text-[10px] font-black text-red-900 block uppercase">Critical (0-30 Days)</span>
+                <span className="text-2xl font-black text-red-700 block">
+                  {criticalDocs.length}
+                </span>
+                <span className="text-[10px] text-red-600 font-bold">Needs Action Now</span>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-100 p-4 rounded-xl text-center space-y-1">
+                <span className="text-[10px] font-black text-amber-900 block uppercase">Warning (31-60 Days)</span>
+                <span className="text-2xl font-black text-amber-700 block">
+                  {warningDocs.length}
+                </span>
+                <span className="text-[10px] text-amber-600 font-bold">Upcoming Renewal</span>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl text-center space-y-1">
+                <span className="text-[10px] font-black text-blue-900 block uppercase">Advisory (61-90 Days)</span>
+                <span className="text-2xl font-black text-blue-700 block">
+                  {advisoryDocs.length}
+                </span>
+                <span className="text-[10px] text-blue-600 font-bold">Safe for Now</span>
+              </div>
+
+              <div className="bg-red-100 border border-red-200 p-4 rounded-xl text-center space-y-1">
+                <span className="text-[10px] font-black text-red-950 block uppercase">Already Expired</span>
+                <span className="text-2xl font-black text-red-800 block">
+                  {expiredDocs.length}
+                </span>
+                <span className="text-[10px] text-red-700 font-bold">Requires Attention</span>
+              </div>
+            </div>
+
+            {/* Vertical Timeline Panels */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+              <h4 className="text-xs font-black text-blue-950 uppercase tracking-wider">Expiry Schedule Timeline</h4>
+              
+              <div className="relative border-l-2 border-gray-100 pl-6 ml-3 space-y-8">
+                
+                {/* Expired Node */}
+                {expiredDocs.length > 0 && (
+                  <div className="relative">
+                    {/* Timeline dot */}
+                    <div className="absolute -left-[31px] top-1 bg-red-600 border-4 border-white rounded-full w-4.5 h-4.5 shadow-sm" />
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs font-black text-red-800 bg-red-50 px-2 py-0.5 rounded border border-red-100">Expired Documents ({expiredDocs.length})</span>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        {expiredDocs.map(doc => (
+                          <div key={doc.id} className="bg-red-50/40 p-3 rounded-xl border border-red-100 flex justify-between items-center text-xs">
+                            <div className="space-y-1">
+                              <p className="font-bold text-red-950">{doc.name}</p>
+                              <p className="text-[10px] text-red-700 font-semibold">Expired on {doc.expiryDate} ({Math.abs(getDaysRemaining(doc.expiryDate!))} days ago)</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {editingDocId === doc.id ? (
+                                <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                                  <input
+                                    type="date"
+                                    value={tempExpiryDate}
+                                    onChange={(e) => setTempExpiryDate(e.target.value)}
+                                    className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      onUpdateExpiry(doc.id, tempExpiryDate);
+                                      setEditingDocId(null);
+                                    }}
+                                    className="bg-blue-900 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingDocId(null)}
+                                    className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(doc.expiryDate || ''); }}
+                                    className="text-[10px] bg-white hover:bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-700 font-semibold cursor-pointer"
+                                  >
+                                    Update
+                                  </button>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs bg-white hover:bg-gray-50 border border-gray-200 p-1 rounded-lg text-gray-500">
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Critical 0-30 Days Left Node */}
+                <div className="relative">
+                  {/* Timeline dot */}
+                  <div className={`absolute -left-[31px] top-1 ${criticalDocs.length > 0 ? 'bg-red-500 animate-pulse' : 'bg-gray-300'} border-4 border-white rounded-full w-4.5 h-4.5 shadow-sm`} />
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-black text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-100">Critical: 0 - 30 Days Left ({criticalDocs.length})</span>
+                    </div>
+                    
+                    {criticalDocs.length > 0 ? (
+                      <div className="space-y-2">
+                        {criticalDocs.map(doc => (
+                          <div key={doc.id} className="bg-red-50/20 p-3 rounded-xl border border-red-100/70 flex justify-between items-center text-xs">
+                            <div className="space-y-1">
+                              <p className="font-bold text-gray-900">{doc.name}</p>
+                              <p className="text-[10px] text-red-600 font-extrabold flex items-center">
+                                <AlertTriangle className="w-3 h-3 mr-1 animate-bounce" />
+                                Expires in {getDaysRemaining(doc.expiryDate!)} days ({doc.expiryDate})
+                              </p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {editingDocId === doc.id ? (
+                                <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                                  <input
+                                    type="date"
+                                    value={tempExpiryDate}
+                                    onChange={(e) => setTempExpiryDate(e.target.value)}
+                                    className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      onUpdateExpiry(doc.id, tempExpiryDate);
+                                      setEditingDocId(null);
+                                    }}
+                                    className="bg-blue-900 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingDocId(null)}
+                                    className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(doc.expiryDate || ''); }}
+                                    className="text-[10px] bg-white hover:bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-700 font-semibold cursor-pointer"
+                                  >
+                                    Update
+                                  </button>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs bg-white hover:bg-gray-50 border border-gray-200 p-1 rounded-lg text-gray-500">
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-400 font-medium italic">No documents expiring in the next 30 days.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Warning 31-60 Days Left Node */}
+                <div className="relative">
+                  {/* Timeline dot */}
+                  <div className={`absolute -left-[31px] top-1 ${warningDocs.length > 0 ? 'bg-amber-500' : 'bg-gray-300'} border-4 border-white rounded-full w-4.5 h-4.5 shadow-sm`} />
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">Warning: 31 - 60 Days Left ({warningDocs.length})</span>
+                    </div>
+                    
+                    {warningDocs.length > 0 ? (
+                      <div className="space-y-2">
+                        {warningDocs.map(doc => (
+                          <div key={doc.id} className="bg-amber-50/20 p-3 rounded-xl border border-amber-100/50 flex justify-between items-center text-xs">
+                            <div className="space-y-1">
+                              <p className="font-bold text-gray-900">{doc.name}</p>
+                              <p className="text-[10px] text-amber-600 font-bold">Expires in {getDaysRemaining(doc.expiryDate!)} days ({doc.expiryDate})</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {editingDocId === doc.id ? (
+                                <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                                  <input
+                                    type="date"
+                                    value={tempExpiryDate}
+                                    onChange={(e) => setTempExpiryDate(e.target.value)}
+                                    className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      onUpdateExpiry(doc.id, tempExpiryDate);
+                                      setEditingDocId(null);
+                                    }}
+                                    className="bg-blue-900 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingDocId(null)}
+                                    className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(doc.expiryDate || ''); }}
+                                    className="text-[10px] bg-white hover:bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-700 font-semibold cursor-pointer"
+                                  >
+                                    Update
+                                  </button>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs bg-white hover:bg-gray-50 border border-gray-200 p-1 rounded-lg text-gray-500">
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-400 font-medium italic">No documents expiring in 31 to 60 days.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Advisory 61-90 Days Left Node */}
+                <div className="relative">
+                  {/* Timeline dot */}
+                  <div className={`absolute -left-[31px] top-1 ${advisoryDocs.length > 0 ? 'bg-blue-500' : 'bg-gray-300'} border-4 border-white rounded-full w-4.5 h-4.5 shadow-sm`} />
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">Advisory: 61 - 90 Days Left ({advisoryDocs.length})</span>
+                    </div>
+                    
+                    {advisoryDocs.length > 0 ? (
+                      <div className="space-y-2">
+                        {advisoryDocs.map(doc => (
+                          <div key={doc.id} className="bg-blue-50/20 p-3 rounded-xl border border-blue-100/50 flex justify-between items-center text-xs">
+                            <div className="space-y-1">
+                              <p className="font-bold text-gray-900">{doc.name}</p>
+                              <p className="text-[10px] text-blue-600 font-bold">Expires in {getDaysRemaining(doc.expiryDate!)} days ({doc.expiryDate})</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {editingDocId === doc.id ? (
+                                <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                                  <input
+                                    type="date"
+                                    value={tempExpiryDate}
+                                    onChange={(e) => setTempExpiryDate(e.target.value)}
+                                    className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      onUpdateExpiry(doc.id, tempExpiryDate);
+                                      setEditingDocId(null);
+                                    }}
+                                    className="bg-blue-900 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingDocId(null)}
+                                    className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(doc.expiryDate || ''); }}
+                                    className="text-[10px] bg-white hover:bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-700 font-semibold cursor-pointer"
+                                  >
+                                    Update
+                                  </button>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs bg-white hover:bg-gray-50 border border-gray-200 p-1 rounded-lg text-gray-500">
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-400 font-medium italic">No documents expiring in 61 to 90 days.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Upcoming > 90 Days Left Node */}
+                {safeDocs.length > 0 && (
+                  <div className="relative">
+                    {/* Timeline dot */}
+                    <div className="absolute -left-[31px] top-1 bg-emerald-500 border-4 border-white rounded-full w-4.5 h-4.5 shadow-sm" />
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">Safe: Over 90 Days Left ({safeDocs.length})</span>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        {safeDocs.map(doc => (
+                          <div key={doc.id} className="bg-emerald-50/20 p-3 rounded-xl border border-emerald-100/50 flex justify-between items-center text-xs">
+                            <div className="space-y-1">
+                              <p className="font-bold text-gray-900">{doc.name}</p>
+                              <p className="text-[10px] text-emerald-600 font-bold">Expires in {getDaysRemaining(doc.expiryDate!)} days ({doc.expiryDate})</p>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              {editingDocId === doc.id ? (
+                                <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                                  <input
+                                    type="date"
+                                    value={tempExpiryDate}
+                                    onChange={(e) => setTempExpiryDate(e.target.value)}
+                                    className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      onUpdateExpiry(doc.id, tempExpiryDate);
+                                      setEditingDocId(null);
+                                    }}
+                                    className="bg-blue-900 text-white px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingDocId(null)}
+                                    className="bg-gray-100 text-gray-500 px-2 py-0.5 rounded text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(doc.expiryDate || ''); }}
+                                    className="text-[10px] bg-white hover:bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-700 font-semibold cursor-pointer"
+                                  >
+                                    Update
+                                  </button>
+                                  <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs bg-white hover:bg-gray-50 border border-gray-200 p-1 rounded-lg text-gray-500">
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            {/* Manage Lifetime Documents Section */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+              <div className="space-y-1">
+                <h4 className="text-sm font-black text-blue-950 flex items-center">
+                  <Clock className="w-4 h-4 mr-1.5 text-blue-900" />
+                  Vault Documents with Lifetime / No Expiry ({lifetimeDocs.length})
+                </h4>
+                <p className="text-xs text-gray-500 font-medium leading-relaxed">
+                  These documents currently do not have an expiration date tracked. If any have a dynamic validity period, set an expiry date below to activate automated warnings.
+                </p>
+              </div>
+
+              {lifetimeDocs.length > 0 ? (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  {lifetimeDocs.map(doc => (
+                    <div key={doc.id} className="p-3 bg-gray-50 rounded-xl border border-gray-100 flex justify-between items-center text-xs">
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-gray-950">{doc.name}</p>
+                        <span className="text-[9px] bg-gray-200 px-1.5 py-0.5 rounded text-gray-700 font-bold uppercase">{doc.category}</span>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        {editingDocId === doc.id ? (
+                          <div className="flex items-center space-x-1 bg-white p-1 rounded border border-gray-200 shadow-sm">
+                            <input
+                              type="date"
+                              value={tempExpiryDate}
+                              onChange={(e) => setTempExpiryDate(e.target.value)}
+                              className="bg-white border border-gray-100 px-2 py-0.5 rounded text-[10px] font-semibold text-gray-800 focus:outline-none animate-fade-in"
+                            />
+                            <button
+                              onClick={() => {
+                                if (tempExpiryDate) {
+                                  onUpdateExpiry(doc.id, tempExpiryDate);
+                                }
+                                setEditingDocId(null);
+                              }}
+                              className="bg-blue-900 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => setEditingDocId(null)}
+                              className="bg-gray-100 text-gray-500 px-2.5 py-1 rounded-lg text-[10px] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => { setEditingDocId(doc.id); setTempExpiryDate(''); }}
+                            className="text-xs bg-white hover:bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-lg text-blue-900 font-extrabold flex items-center space-x-1 cursor-pointer transition-all duration-200"
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            <span>Track Expiry</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-gray-400 font-medium italic text-center py-4 bg-gray-50 rounded-xl">All your vault documents have expiry dates tracked.</p>
+              )}
+            </div>
+
+          </div>
+        );
+      })()}
 
     </div>
   );
